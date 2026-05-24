@@ -115,14 +115,14 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-4">
-              <SignInButton mode="modal">
+              <SignInButton mode="modal" forceRedirectUrl="/home">
                 <button className="group relative w-full overflow-hidden rounded-[28px] bg-black px-6 py-5 font-black text-white shadow-xl transition duration-300 hover:-translate-y-1 dark:bg-white dark:text-black">
                   <span className="relative z-10">Continue to login</span>
                   <div className="absolute inset-0 translate-y-full bg-gradient-to-r from-fuchsia-500 via-violet-500 to-cyan-400 transition duration-300 group-hover:translate-y-0" />
                 </button>
               </SignInButton>
 
-              <SignUpButton mode="modal">
+              <SignUpButton mode="modal" forceRedirectUrl="/home">
                 <button className="w-full rounded-[28px] border border-black/10 px-6 py-5 font-black transition duration-300 hover:-translate-y-1 hover:bg-fuchsia-500 hover:text-white dark:border-white/10">
                   Create EVRY account
                 </button>
