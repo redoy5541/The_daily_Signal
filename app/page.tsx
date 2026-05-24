@@ -5,12 +5,14 @@ import { SignInButton, SignUpButton } from '@clerk/nextjs';
 function EvryLogo() {
   return (
     <div className="relative flex h-32 w-32 items-center justify-center">
-      <div className="absolute inset-0 rounded-[44px] bg-gradient-to-br from-fuchsia-500 via-violet-500 to-cyan-400 blur-2xl opacity-70" />
-      <div className="relative h-28 w-28 rounded-[38px] bg-black shadow-2xl dark:bg-white">
-        <div className="absolute inset-[6px] rounded-[32px] border border-white/20 dark:border-black/10" />
-        <div className="absolute left-1/2 top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-[10px] border-white dark:border-black" />
-        <div className="absolute left-[30px] top-[32px] h-10 w-10 rounded-full bg-gradient-to-br from-pink-500 to-orange-400" />
-        <div className="absolute bottom-[24px] right-[24px] h-5 w-5 rounded-full bg-cyan-400" />
+      <div className="absolute inset-0 rounded-[42px] bg-gradient-to-br from-fuchsia-500 via-violet-500 to-cyan-400 opacity-70 blur-2xl" />
+
+      <div className="relative flex h-28 w-28 items-center justify-center rounded-[36px] bg-black text-white shadow-2xl transition duration-500 hover:-translate-y-2 hover:rotate-3 dark:bg-white dark:text-black">
+        <div className="absolute inset-[5px] rounded-[30px] border border-white/20 dark:border-black/10" />
+
+        <span className="relative text-7xl font-black tracking-[-0.18em]">
+          E
+        </span>
       </div>
     </div>
   );
@@ -47,7 +49,7 @@ export default function LoginPage() {
 
             <p className="mt-10 max-w-2xl text-xl leading-relaxed opacity-70">
               EVRY is a next-generation social media platform for creators,
-              friends, stories, communities, messaging, live culture, and digital identity.
+              friends, stories, communities, messaging, culture, and digital identity.
             </p>
           </div>
 
@@ -77,7 +79,9 @@ export default function LoginPage() {
             <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 via-violet-500 to-cyan-400 text-center text-white">
               <p className="text-5xl">✦</p>
               <p className="mt-3 text-2xl font-black">Live</p>
-              <p className="text-xs uppercase tracking-[0.35em]">Social Energy</p>
+              <p className="text-xs uppercase tracking-[0.35em]">
+                Social Energy
+              </p>
             </div>
           </div>
 
@@ -127,8 +131,8 @@ export default function LoginPage() {
 
             <div className="mt-8 rounded-[32px] bg-black/5 p-6 dark:bg-white/5">
               <p className="text-sm leading-relaxed opacity-70">
-                No fake username/password form here. Login and signup are handled securely
-                through Clerk using the methods enabled in your Clerk dashboard.
+                Login and signup are handled securely through Clerk using the
+                methods enabled in your authentication dashboard.
               </p>
             </div>
 
@@ -164,7 +168,7 @@ export default function LoginPage() {
 
             <p className="max-w-md text-sm leading-relaxed opacity-60">
               EVRY is a next-generation social media website and mobile app designed
-              for creators, friends, communities, stories, messaging, live culture,
+              for creators, friends, communities, stories, messaging, culture,
               and digital identity.
             </p>
           </div>
@@ -179,7 +183,7 @@ export default function LoginPage() {
               <p>Stories</p>
               <p>Creator Profiles</p>
               <p>Messages</p>
-              <p>Live Spaces</p>
+              <p>Communities</p>
             </div>
           </div>
 
