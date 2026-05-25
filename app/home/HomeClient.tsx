@@ -497,9 +497,29 @@ export default function HomeClient() {
   }
 
   function stopVoiceComment() {
-    commentMediaRecorderRef.current?.stop();
-    setRecordingCommentKey(null);
+  commentMediaRecorderRef.current?.stop();
+  setRecordingCommentKey(null);
+}
+
+function cancelVoiceComment() {
+  setRecordingCommentKey(null);
+
+  commentAudioChunksRef.current = [];
+
+  if (commentMediaRecorderRef.current?.stream) {
+    commentMediaRecorderRef.current.stream
+      .getTracks()
+      .forEach((track) => track.stop());
   }
+}
+
+function removeVoiceDraft(key: string) {
+  setCommentVoiceDrafts((current) => {
+    const next = { ...current };
+    delete next[key];
+    return next;
+  });
+}
 
   function addFriend(friend: Friend) {
     const exists = friends.some((item) => item.username === friend.username);
@@ -952,21 +972,30 @@ export default function HomeClient() {
                             placeholder="Write a comment..."
                             className="min-w-0 flex-1 rounded-full border border-black/10 bg-white px-4 py-3 text-sm outline-none dark:border-white/10 dark:bg-[#070914]"
                           />
-                          {recordingCommentKey === post.id ? (
-                            <button
-                              onClick={stopVoiceComment}
-                              className="rounded-full bg-red-500 px-4 py-2 text-xs font-black text-white"
-                            >
-                              Stop
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => startVoiceComment(post.id)}
-                              className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
-                            >
-                              🎙
-                            </button>
-                          )}
+                         {recordingCommentKey === post.id ? (
+  <div className="flex items-center gap-2">
+    <button
+      onClick={stopVoiceComment}
+      className="rounded-full bg-red-500 px-4 py-2 text-xs font-black text-white"
+    >
+      Stop
+    </button>
+
+    <button
+      onClick={cancelVoiceComment}
+      className="rounded-full border border-red-500/30 px-4 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+    >
+      Cancel
+    </button>
+  </div>
+) : (
+  <button
+    onClick={() => startVoiceComment(post.id)}
+    className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
+  >
+    🎙
+  </button>
+)}
                           <button
                             onClick={() => addComment(post.id)}
                             className="rounded-full bg-fuchsia-500 px-4 py-2 text-xs font-black text-white"
@@ -976,8 +1005,23 @@ export default function HomeClient() {
                         </div>
 
                         {commentVoiceDrafts[post.id] && (
-                          <audio src={commentVoiceDrafts[post.id]} controls className="mt-3 w-full" />
-                        )}
+  <div className="mt-3 rounded-[18px] border border-black/10 bg-white/60 p-3 dark:border-white/10 dark:bg-white/5">
+    <audio
+      src={commentVoiceDrafts[post.id]}
+      controls
+      className="w-full"
+    />
+
+    <div className="mt-3 flex justify-end">
+      <button
+        onClick={() => removeVoiceDraft(post.id)}
+        className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+      >
+        Delete Voice
+      </button>
+    </div>
+  </div>
+)}
 
                         <div className="mt-5 space-y-4">
                           {(post.commentsData || [])
@@ -1006,21 +1050,30 @@ export default function HomeClient() {
                                     placeholder="Reply..."
                                     className="min-w-0 flex-1 rounded-full border border-black/10 bg-black/[0.03] px-4 py-2 text-xs outline-none dark:border-white/10 dark:bg-white/[0.04]"
                                   />
-                                  {recordingCommentKey === comment.id ? (
-                                    <button
-                                      onClick={stopVoiceComment}
-                                      className="rounded-full bg-red-500 px-3 py-2 text-xs font-black text-white"
-                                    >
-                                      Stop
-                                    </button>
-                                  ) : (
-                                    <button
-                                      onClick={() => startVoiceComment(comment.id)}
-                                      className="rounded-full border border-black/10 px-3 py-2 text-xs font-black dark:border-white/10"
-                                    >
-                                      🎙
-                                    </button>
-                                  )}
+                                 {recordingCommentKey === comment.id ? (
+  <div className="flex items-center gap-2">
+    <button
+      onClick={stopVoiceComment}
+      className="rounded-full bg-red-500 px-3 py-2 text-xs font-black text-white"
+    >
+      Stop
+    </button>
+
+    <button
+      onClick={cancelVoiceComment}
+      className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+    >
+      Cancel
+    </button>
+  </div>
+) : (
+  <button
+    onClick={() => startVoiceComment(comment.id)}
+    className="rounded-full border border-black/10 px-3 py-2 text-xs font-black dark:border-white/10"
+  >
+    🎙
+  </button>
+)}
                                   <button
                                     onClick={() => addComment(post.id, comment.id)}
                                     className="rounded-full bg-black px-3 py-2 text-xs font-black text-white dark:bg-white dark:text-black"
@@ -1029,8 +1082,23 @@ export default function HomeClient() {
                                   </button>
                                 </div>
                                 {commentVoiceDrafts[comment.id] && (
-                                  <audio src={commentVoiceDrafts[comment.id]} controls className="mt-3 w-full" />
-                                )}
+  <div className="mt-3 rounded-[18px] border border-black/10 bg-white/60 p-3 dark:border-white/10 dark:bg-white/5">
+    <audio
+      src={commentVoiceDrafts[comment.id]}
+      controls
+      className="w-full"
+    />
+
+    <div className="mt-3 flex justify-end">
+      <button
+        onClick={() => removeVoiceDraft(comment.id)}
+        className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+      >
+        Delete Voice
+      </button>
+    </div>
+  </div>
+)}
 
                                 {(comment.replies || []).length > 0 && (
                                   <div className="mt-3 space-y-2 border-l border-fuchsia-500/30 pl-3">
