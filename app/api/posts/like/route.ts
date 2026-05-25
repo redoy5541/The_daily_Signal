@@ -13,123 +13,68 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const postId = String(body.postId || '');
-    const action = String(body.action || 'LIKE');
 
     if (!postId) {
       return NextResponse.json({ error: 'Post ID is required' }, { status: 400 });
     }
 
-    const userName =
-      user.firstName ||
-      user.username ||
-      user.emailAddresses[0]?.emailAddress ||
-      'EVRY User';
+    const existing = await prisma.like.findFirst({
+      where: {
+        postId,
+        clerkUserId: userId,
+      },
+    });
 
-    if (action === 'DISLIKE') {
-      const existing = await prisma.dislike.findUnique({
+    if (existing) {
+      await prisma.like.delete({
         where: {
-          postId_clerkUserId: {
-            postId,
-            clerkUserId: userId,
+          id: existing.id,
+        },
+      });
+
+      await prisma.post.update({
+        where: {
+          id: postId,
+        },
+        data: {
+          likes: {
+            decrement: 1,
           },
         },
       });
 
-      const existingLike = await prisma.like.findUnique({
-        where: {
-          postId_clerkUserId: {
-            postId,
-            clerkUserId: userId,
-          },
-        },
-      });
-
-      await prisma.$transaction(async (tx) => {
-        if (existing) {
-          await tx.dislike.delete({ where: { id: existing.id } });
-          await tx.post.update({
-            where: { id: postId },
-            data: { dislikes: { decrement: 1 } },
-          });
-          return;
-        }
-
-        if (existingLike) {
-          await tx.like.delete({ where: { id: existingLike.id } });
-        }
-
-        await tx.dislike.create({
-          data: {
-            postId,
-            clerkUserId: userId,
-            userName,
-          },
-        });
-
-        await tx.post.update({
-          where: { id: postId },
-          data: {
-            dislikes: { increment: 1 },
-            ...(existingLike ? { likes: { decrement: 1 } } : {}),
-          },
-        });
-      });
-
-      return NextResponse.json({ success: true });
+      return NextResponse.json({ liked: false });
     }
 
-    const existing = await prisma.like.findUnique({
+    await prisma.like.create({
+      data: {
+        postId,
+        clerkUserId: userId,
+        userName:
+          user.firstName ||
+          user.username ||
+          user.emailAddresses[0]?.emailAddress ||
+          'EVRY User',
+      },
+    });
+
+    await prisma.post.update({
       where: {
-        postId_clerkUserId: {
-          postId,
-          clerkUserId: userId,
+        id: postId,
+      },
+      data: {
+        likes: {
+          increment: 1,
         },
       },
     });
 
-    const existingDislike = await prisma.dislike.findUnique({
-      where: {
-        postId_clerkUserId: {
-          postId,
-          clerkUserId: userId,
-        },
-      },
-    });
-
-    await prisma.$transaction(async (tx) => {
-      if (existing) {
-        await tx.like.delete({ where: { id: existing.id } });
-        await tx.post.update({
-          where: { id: postId },
-          data: { likes: { decrement: 1 } },
-        });
-        return;
-      }
-
-      if (existingDislike) {
-        await tx.dislike.delete({ where: { id: existingDislike.id } });
-      }
-
-      await tx.like.create({
-        data: {
-          postId,
-          clerkUserId: userId,
-          userName,
-        },
-      });
-
-      await tx.post.update({
-        where: { id: postId },
-        data: {
-          likes: { increment: 1 },
-          ...(existingDislike ? { dislikes: { decrement: 1 } } : {}),
-        },
-      });
-    });
-
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ liked: true });
   } catch (error) {
     console.error('LIKE POST failed:', error);
-    return NextResponse.json({ error: 'Failed to like post' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to like post' },
+      { status: 500 }
+    );
   }
 }
