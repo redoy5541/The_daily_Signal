@@ -29,7 +29,15 @@ export async function GET() {
       },
       include: {
         reactions: true,
+        dislikesData: true,
         commentsData: {
+          include: {
+            replies: {
+              orderBy: {
+                createdAt: 'asc',
+              },
+            },
+          },
           orderBy: {
             createdAt: 'asc',
           },
@@ -90,6 +98,7 @@ export async function POST(request: Request) {
       },
       include: {
         reactions: true,
+        dislikesData: true,
         commentsData: true,
       },
     });
@@ -132,6 +141,7 @@ export async function PATCH(request: Request) {
       },
       include: {
         reactions: true,
+        dislikesData: true,
         commentsData: true,
       },
     });

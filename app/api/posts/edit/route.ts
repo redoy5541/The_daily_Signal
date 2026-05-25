@@ -28,13 +28,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
 
-    if (post.type === 'VOICE') {
-      return NextResponse.json(
-        { error: 'Voice posts cannot be edited. Delete only.' },
-        { status: 400 }
-      );
-    }
-
     const updated = await prisma.post.update({
       where: {
         id: postId,
@@ -46,6 +39,7 @@ export async function POST(request: Request) {
       },
       include: {
         reactions: true,
+        dislikesData: true,
         commentsData: true,
       },
     });
