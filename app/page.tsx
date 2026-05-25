@@ -88,7 +88,7 @@ export default function LandingPage() {
                   >
                     Enter EVRY
                   </Link>
-                  <UserButton afterSignOutUrl="/" />
+                  <UserButton />
                 </>
               ) : (
                 <>
