@@ -30,6 +30,67 @@ model Post {
   commentsData   Comment[]
 }
 
+model UserProfile {
+  id             String   @id @default(cuid())
+  clerkUserId    String   @unique
+  username       String   @unique
+  displayName    String
+  bio            String?
+  profileImageUrl String?
+  coverImageUrl   String?
+  online         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  following      Follow[] @relation("FollowerProfile")
+  followers      Follow[] @relation("FollowingProfile")
+  notifications  Notification[]
+  sentMessages    Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower     UserProfile @relation("FollowerProfile", fields: [followerId], references: [id], onDelete: Cascade)
+  following    UserProfile @relation("FollowingProfile", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  actorId     String?
+  type        String
+  text        String
+  postId      String?
+  commentId   String?
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user        UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  receiverId  String
+  content     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  sender      UserProfile @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    UserProfile @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([senderId, receiverId, createdAt])
+}
+
 model Like {
   id          String   @id @default(cuid())
   postId      String

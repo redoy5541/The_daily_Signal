@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
+import { upsertCurrentUserProfile } from '@/lib/server/profile';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { userId } = await auth();
 
@@ -11,20 +12,36 @@ export async function GET() {
     }
 
     const now = new Date();
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(Number(searchParams.get('limit') || 50), 100);
+    const cursor = searchParams.get('cursor');
 
     const posts = await prisma.post.findMany({
       where: {
-        OR: [
+        AND: [
           {
-            archived: false,
-            expiresAt: {
-              gt: now,
-            },
+            OR: [
+              {
+                archived: false,
+                expiresAt: {
+                  gt: now,
+                },
+              },
+              {
+                clerkUserId: userId,
+                archived: true,
+              },
+            ],
           },
-          {
-            clerkUserId: userId,
-            archived: true,
-          },
+          ...(cursor
+            ? [
+                {
+                  createdAt: {
+                    lt: new Date(cursor),
+                  },
+                },
+              ]
+            : []),
         ],
       },
       include: {
@@ -46,6 +63,7 @@ export async function GET() {
       orderBy: {
         createdAt: 'desc',
       },
+      take: limit,
     });
 
     return NextResponse.json(posts);
@@ -63,6 +81,8 @@ export async function POST(request: Request) {
     if (!userId || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    await upsertCurrentUserProfile(userId, user);
 
     const body = await request.json();
 

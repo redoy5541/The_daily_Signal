@@ -1,12 +1,14 @@
-import { auth } from '@clerk/nextjs/server';
+import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
+import { createNotification, upsertCurrentUserProfile } from '@/lib/server/profile';
 
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
+    const user = await currentUser();
 
-    if (!userId) {
+    if (!userId || !user) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
@@ -23,6 +25,7 @@ export async function POST(req: Request) {
       action: 'LIKE' | 'DISLIKE';
     } = body;
 
+    const actor = await upsertCurrentUserProfile(userId, user);
     const post = await prisma.post.findUnique({
       where: {
         id: postId,
@@ -105,7 +108,7 @@ export async function POST(req: Request) {
             data: {
               postId,
               clerkUserId: userId,
-              userName: 'User',
+              userName: actor.displayName,
             },
           });
 
@@ -120,6 +123,20 @@ export async function POST(req: Request) {
             },
           });
         }
+      });
+
+      const postAuthor = await prisma.userProfile.findUnique({
+        where: {
+          clerkUserId: post.clerkUserId,
+        },
+      });
+
+      await createNotification({
+        userId: postAuthor?.id,
+        actorId: actor.id,
+        type: 'LIKE',
+        text: `${actor.displayName} liked your post`,
+        postId,
       });
     }
 
@@ -192,7 +209,7 @@ export async function POST(req: Request) {
             data: {
               postId,
               clerkUserId: userId,
-              userName: 'User',
+              userName: actor.displayName,
             },
           });
 
