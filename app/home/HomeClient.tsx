@@ -7,65 +7,73 @@ type Post = {
   id: number;
   author: string;
   handle: string;
-  title: string;
+  time: string;
   text: string;
-  image: string;
+  image?: string;
+  title?: string;
+  subtitle?: string;
   likes: number;
-  comments: string[];
-  voiceComments: number;
+  comments: number;
+  voice: number;
   archived: boolean;
-  timeLeft: string;
 };
-
-const menuItems = [
-  { label: 'Home', icon: '⌂' },
-  { label: 'Pulse', icon: '◉' },
-  { label: 'Stories', icon: '✦' },
-  { label: 'Archive', icon: '▣' },
-  { label: 'Messages', icon: '✉' },
-  { label: 'Profile', icon: '◎' },
-];
 
 const starterPosts: Post[] = [
   {
     id: 1,
-    author: 'EVRY Network',
-    handle: '@evry',
-    title: 'A post should feel alive, not static.',
-    text: 'EVRY posts live for 24 hours by default. Save the ones that matter into your Archive, reshare them later, and let people respond with text or voice.',
-    image:
-      'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1800&auto=format&fit=crop',
-    likes: 12840,
-    comments: ['This feels different.', 'The archive idea is strong.'],
-    voiceComments: 18,
+    author: 'tina',
+    handle: '@you',
+    time: '3s ago',
+    text: 'hello',
+    likes: 0,
+    comments: 0,
+    voice: 0,
     archived: false,
-    timeLeft: '21h',
   },
   {
     id: 2,
-    author: 'EVRY Culture',
-    handle: '@culture',
-    title: 'Stories, status, posts, voice, archive — one flow.',
-    text: 'Instead of copying old social apps, EVRY turns everything into a living pulse: share now, save forever, resurface later.',
+    author: 'tina',
+    handle: '@you',
+    time: '1m ago',
+    text: 'Nature always heals.',
+    title: 'Enjoying the moment 🌅',
     image:
-      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?q=80&w=1800&auto=format&fit=crop',
-    likes: 8420,
-    comments: ['This is clean.', 'Voice comments will be powerful.'],
-    voiceComments: 11,
-    archived: true,
-    timeLeft: '13h',
+      'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1800&auto=format&fit=crop',
+    likes: 2,
+    comments: 1,
+    voice: 0,
+    archived: false,
+  },
+];
+
+const stories = [
+  { name: 'Your story', img: '' },
+  {
+    name: 'alex',
+    img: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=400&auto=format&fit=crop',
+  },
+  {
+    name: 'mila',
+    img: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=400&auto=format&fit=crop',
+  },
+  {
+    name: 'john',
+    img: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=400&auto=format&fit=crop',
+  },
+  {
+    name: 'sara',
+    img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&auto=format&fit=crop',
   },
 ];
 
 export default function HomeClient() {
   const { user } = useUser();
   const [posts, setPosts] = useState<Post[]>(starterPosts);
-  const [activePost, setActivePost] = useState<Post | null>(null);
   const [draft, setDraft] = useState('');
-  const [comment, setComment] = useState('');
+  const [mode, setMode] = useState<'Text' | 'Photo' | 'Video' | 'Voice' | 'Mood'>('Text');
 
   const displayName = useMemo(() => {
-    return user?.firstName || user?.username || 'EVRY User';
+    return user?.firstName || user?.username || 'tina';
   }, [user]);
 
   const createPost = () => {
@@ -75,15 +83,12 @@ export default function HomeClient() {
       id: Date.now(),
       author: displayName,
       handle: '@you',
-      title: 'New pulse from you',
+      time: 'now',
       text: draft,
-      image:
-        'https://images.unsplash.com/photo-1511988617509-a57c8a288659?q=80&w=1800&auto=format&fit=crop',
       likes: 0,
-      comments: [],
-      voiceComments: 0,
+      comments: 0,
+      voice: 0,
       archived: false,
-      timeLeft: '24h',
     };
 
     setPosts([newPost, ...posts]);
@@ -91,236 +96,303 @@ export default function HomeClient() {
   };
 
   const likePost = (id: number) => {
-    setPosts(posts.map((p) => (p.id === id ? { ...p, likes: p.likes + 1 } : p)));
+    setPosts(posts.map((post) => (post.id === id ? { ...post, likes: post.likes + 1 } : post)));
+  };
+
+  const commentPost = (id: number) => {
+    setPosts(posts.map((post) => (post.id === id ? { ...post, comments: post.comments + 1 } : post)));
+  };
+
+  const voicePost = (id: number) => {
+    setPosts(posts.map((post) => (post.id === id ? { ...post, voice: post.voice + 1 } : post)));
   };
 
   const archivePost = (id: number) => {
-    setPosts(posts.map((p) => (p.id === id ? { ...p, archived: !p.archived } : p)));
-  };
-
-  const addComment = () => {
-    if (!activePost || !comment.trim()) return;
-
-    const updated = posts.map((p) =>
-      p.id === activePost.id ? { ...p, comments: [...p.comments, comment] } : p
-    );
-
-    setPosts(updated);
-    setActivePost(updated.find((p) => p.id === activePost.id) || null);
-    setComment('');
-  };
-
-  const addVoiceComment = (id: number) => {
-    setPosts(posts.map((p) => (p.id === id ? { ...p, voiceComments: p.voiceComments + 1 } : p)));
+    setPosts(posts.map((post) => (post.id === id ? { ...post, archived: !post.archived } : post)));
   };
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#f5f3ff] text-black dark:bg-[#020207] dark:text-white">
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_20%_0%,rgba(217,70,239,0.35),transparent_35%),radial-gradient(circle_at_80%_20%,rgba(34,211,238,0.25),transparent_35%),radial-gradient(circle_at_50%_100%,rgba(249,115,22,0.22),transparent_35%)]" />
+    <main className="min-h-screen bg-[#050713] text-white">
+      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.18),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.16),transparent_32%),linear-gradient(135deg,#050713_0%,#050713_45%,#070b18_100%)]" />
 
-      <section className="grid min-h-screen xl:grid-cols-[260px_1fr_360px]">
-        <aside className="hidden border-r border-black/10 bg-white/60 p-5 backdrop-blur-3xl dark:border-white/10 dark:bg-white/[0.04] xl:block">
-          <div className="mb-8 flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-[24px] bg-black text-4xl font-black text-white shadow-2xl dark:bg-white dark:text-black">
-              E
-            </div>
-            <div>
-              <h1 className="text-4xl font-black tracking-[-0.12em]">EVRY</h1>
-              <p className="text-[10px] uppercase tracking-[0.35em] opacity-40">Social OS</p>
-            </div>
+      <section className="grid min-h-screen w-full xl:grid-cols-[255px_1fr_390px]">
+        <aside className="hidden border-r border-white/5 bg-[#070914]/80 px-5 py-8 backdrop-blur-3xl xl:flex xl:flex-col">
+          <div className="mb-8">
+            <h1 className="text-3xl font-black tracking-[0.35em]">EVRY</h1>
+            <p className="mt-2 text-xs uppercase tracking-[0.5em] text-white/40">Social Future</p>
           </div>
 
           <nav className="space-y-3">
-            {menuItems.map((item) => (
+            {[
+              ['🏠', 'Home', ''],
+              ['◉', 'Pulse', '24h posts'],
+              ['✧', 'Stories', 'Live moments'],
+              ['☵', 'Messages', 'Your chats'],
+              ['▣', 'Archive', 'Saved forever'],
+              ['♙', 'Profile', 'Your space'],
+              ['◌', 'Discover', 'Explore more'],
+              ['⚙', 'Settings', 'Customize'],
+            ].map(([icon, label, sub], i) => (
               <button
-                key={item.label}
-                className="flex w-full items-center gap-4 rounded-[24px] bg-black/5 px-5 py-4 font-black transition hover:-translate-y-1 hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black"
+                key={label}
+                className={`group flex w-full items-center gap-4 rounded-[18px] px-4 py-3 text-left transition ${
+                  i === 0
+                    ? 'bg-gradient-to-r from-fuchsia-600/80 to-blue-600/50 shadow-[0_0_35px_rgba(217,70,239,0.35)]'
+                    : 'hover:bg-white/8'
+                }`}
               >
-                <span className="text-xl">{item.icon}</span>
-                <span>{item.label}</span>
+                <span className="text-2xl">{icon}</span>
+                <span>
+                  <span className="block font-black">{label}</span>
+                  {sub && <span className="block text-xs text-white/45">{sub}</span>}
+                </span>
               </button>
             ))}
           </nav>
+
+          <div className="mt-auto">
+            <div className="mb-8 rounded-[18px] bg-[radial-gradient(circle_at_75%_25%,rgba(59,130,246,0.85),transparent_28%),radial-gradient(circle_at_80%_20%,rgba(217,70,239,0.8),transparent_35%),#171036] p-6 shadow-2xl">
+              <p className="text-xs uppercase tracking-[0.45em] text-white/60">EVRY Pulse</p>
+              <h2 className="mt-4 text-3xl font-black">24:00:00</h2>
+              <p className="mt-2 text-sm text-white/70">Every post lives for 24 hours</p>
+            </div>
+
+            <div className="border-t border-white/10 pt-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-fuchsia-500 bg-[#101322] text-xl font-black">
+                  E
+                </div>
+                <div>
+                  <p className="font-black">{displayName}</p>
+                  <p className="text-sm text-white/45">@you</p>
+                </div>
+                <div className="ml-auto">
+                  <UserButton afterSignOutUrl="/" />
+                </div>
+              </div>
+            </div>
+          </div>
         </aside>
 
-        <section className="px-4 py-5 md:px-8">
-          <header className="mb-6 rounded-[42px] border border-black/10 bg-white/70 p-6 backdrop-blur-3xl dark:border-white/10 dark:bg-white/[0.05]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.4em] text-fuchsia-500">
-                  EVRY Pulse
-                </p>
-                <h2 className="mt-2 text-5xl font-black tracking-[-0.12em] md:text-7xl">
-                  {displayName}&apos;s world
-                </h2>
-                <p className="mt-4 max-w-2xl opacity-60">
-                  Posts live for 24 hours. Archive anything forever. Reshare it later.
-                  Add text comments or voice comments.
-                </p>
-              </div>
-              <UserButton afterSignOutUrl="/" />
-            </div>
-          </header>
+        <section className="min-w-0 px-5 py-7 md:px-8">
+          <div className="mx-auto max-w-[900px]">
+            <div className="mb-7 rounded-[24px] border border-white/8 bg-[#0b1020]/90 p-7 shadow-2xl backdrop-blur-3xl">
+              <h2 className="text-2xl font-black">Create a pulse...</h2>
 
-          <div className="mb-6 grid gap-4 md:grid-cols-4">
-            {['Post', 'Story', 'Status', 'Archive'].map((item) => (
-              <button
-                key={item}
-                className="rounded-[28px] border border-black/10 bg-white/70 p-6 text-left font-black backdrop-blur-3xl transition hover:-translate-y-2 hover:shadow-2xl dark:border-white/10 dark:bg-white/[0.05]"
-              >
-                <span className="text-3xl">{item === 'Post' ? '✍' : item === 'Story' ? '✦' : item === 'Status' ? '◉' : '▣'}</span>
-                <p className="mt-4">{item}</p>
-              </button>
-            ))}
-          </div>
-
-          <div className="mb-7 rounded-[44px] border border-black/10 bg-white/75 p-6 backdrop-blur-3xl dark:border-white/10 dark:bg-white/[0.05]">
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Create a pulse..."
-              className="h-32 w-full resize-none bg-transparent text-xl outline-none placeholder:opacity-40"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap gap-3 text-sm font-bold opacity-60">
-                <span>📷 Media</span>
-                <span>🎙 Voice</span>
-                <span>😊 Mood</span>
-                <span>▣ Archive option</span>
+              <div className="mt-6 flex flex-wrap gap-8 border-b border-white/10 pb-4">
+                {['Text', 'Photo', 'Video', 'Voice', 'Mood'].map((item) => (
+                  <button
+                    key={item}
+                    onClick={() => setMode(item as typeof mode)}
+                    className={`pb-3 text-sm font-black transition ${
+                      mode === item
+                        ? 'border-b-2 border-fuchsia-500 text-white'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    {item === 'Text' && '▣ '}
+                    {item === 'Photo' && '▧ '}
+                    {item === 'Video' && '▻ '}
+                    {item === 'Voice' && '♩ '}
+                    {item === 'Mood' && '☺ '}
+                    {item}
+                  </button>
+                ))}
               </div>
 
-              <button
-                onClick={createPost}
-                className="rounded-[24px] bg-black px-8 py-4 font-black text-white transition hover:-translate-y-1 dark:bg-white dark:text-black"
-              >
-                Publish Pulse
-              </button>
-            </div>
-          </div>
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={
+                  mode === 'Photo'
+                    ? 'Write a status for your photo...'
+                    : mode === 'Voice'
+                    ? 'Say something with your voice...'
+                    : "What's on your mind?"
+                }
+                className="mt-6 h-20 w-full resize-none bg-transparent text-lg outline-none placeholder:text-white/45"
+              />
 
-          <div className="space-y-7">
-            {posts.map((post) => (
-              <article
-                key={post.id}
-                className="overflow-hidden rounded-[46px] border border-black/10 bg-white/75 backdrop-blur-3xl transition hover:-translate-y-2 hover:shadow-2xl dark:border-white/10 dark:bg-white/[0.05]"
-              >
-                <div className="relative">
-                  <img src={post.image} alt="" className="h-[420px] w-full object-cover" />
-                  <div className="absolute left-5 top-5 rounded-full bg-black/70 px-5 py-3 text-xs font-black uppercase tracking-[0.25em] text-white">
-                    {post.timeLeft} left
-                  </div>
-                  {post.archived && (
-                    <div className="absolute right-5 top-5 rounded-full bg-white/80 px-5 py-3 text-xs font-black text-black">
-                      Archived
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex gap-6 text-sm font-bold text-white/75">
+                  <button>◎ Everyone</button>
+                  <button>▱ Archive option</button>
+                  <button>ⓘ</button>
+                </div>
+
+                <button
+                  onClick={createPost}
+                  className="rounded-[20px] bg-gradient-to-r from-fuchsia-500 to-blue-500 px-8 py-4 font-black shadow-[0_0_30px_rgba(217,70,239,0.35)] transition hover:-translate-y-1"
+                >
+                  ⚡ Publish Pulse
+                </button>
+              </div>
+            </div>
+
+            <div className="mb-5 flex items-center justify-between">
+              <div className="flex gap-8">
+                {['For You', 'Following', 'Saved'].map((tab, i) => (
+                  <button
+                    key={tab}
+                    className={`pb-4 font-black ${
+                      i === 0 ? 'border-b-2 border-fuchsia-500 text-white' : 'text-white/45'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-sm text-white/55">
+                Sort by: <span className="font-black text-white">Latest</span>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              {posts.map((post) => (
+                <article
+                  key={post.id}
+                  className="overflow-hidden rounded-[24px] border border-white/8 bg-[#0b1020]/85 shadow-2xl backdrop-blur-3xl"
+                >
+                  {post.image && (
+                    <div className="relative">
+                      <img src={post.image} alt="" className="h-[360px] w-full object-cover" />
+                      <div className="absolute right-6 top-6 rounded-full bg-[#0b1020]/85 px-5 py-3 text-sm font-bold">
+                        23h 58m left
+                      </div>
+
+                      <div className="absolute bottom-7 left-7">
+                        <h2 className="text-3xl font-black">{post.title}</h2>
+                        <p className="mt-2 text-xl">{post.text}</p>
+                      </div>
                     </div>
                   )}
-                </div>
 
-                <div className="p-6">
-                  <div className="mb-5 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-[20px] bg-black text-3xl font-black text-white dark:bg-white dark:text-black">
+                  <div className="p-6">
+                    <div className="mb-5 flex items-center gap-4">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-fuchsia-500 bg-[#101322] text-xl font-black">
                         E
                       </div>
+
                       <div>
-                        <h3 className="text-xl font-black">{post.author}</h3>
-                        <p className="text-sm opacity-50">{post.handle}</p>
+                        <p className="font-black">{post.author}</p>
+                        <p className="text-sm text-white/50">
+                          {post.handle} · {post.time}
+                        </p>
                       </div>
+
+                      {!post.image && (
+                        <div className="ml-auto rounded-full bg-[#11172a] px-4 py-2 text-sm text-white/70">
+                          23h 59m left
+                        </div>
+                      )}
                     </div>
-                    <button
-                      onClick={() => setActivePost(post)}
-                      className="rounded-full bg-fuchsia-500/15 px-5 py-3 text-xs font-black text-fuchsia-500 transition hover:bg-fuchsia-500 hover:text-white"
-                    >
-                      Open
-                    </button>
-                  </div>
 
-                  <h2 className="text-4xl font-black tracking-[-0.08em]">{post.title}</h2>
-                  <p className="mt-4 text-lg leading-relaxed opacity-75">{post.text}</p>
+                    {!post.image && <p className="mb-5 text-2xl font-black">{post.text}</p>}
 
-                  <div className="mt-6 grid gap-3 sm:grid-cols-5">
-                    <button onClick={() => likePost(post.id)} className="rounded-[20px] bg-black/5 px-4 py-4 font-black transition hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black">
-                      ❤️ {post.likes}
-                    </button>
-                    <button onClick={() => setActivePost(post)} className="rounded-[20px] bg-black/5 px-4 py-4 font-black transition hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black">
-                      💬 {post.comments.length}
-                    </button>
-                    <button onClick={() => addVoiceComment(post.id)} className="rounded-[20px] bg-black/5 px-4 py-4 font-black transition hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black">
-                      🎙 {post.voiceComments}
-                    </button>
-                    <button onClick={() => archivePost(post.id)} className="rounded-[20px] bg-black/5 px-4 py-4 font-black transition hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black">
-                      ▣ Archive
-                    </button>
-                    <button className="rounded-[20px] bg-black/5 px-4 py-4 font-black transition hover:bg-black hover:text-white dark:bg-white/5 dark:hover:bg-white dark:hover:text-black">
-                      ↗ Reshare
-                    </button>
+                    <div className="grid gap-3 sm:grid-cols-5">
+                      <button
+                        onClick={() => likePost(post.id)}
+                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
+                      >
+                        ❤️ {post.likes}
+                      </button>
+
+                      <button
+                        onClick={() => commentPost(post.id)}
+                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
+                      >
+                        💬 {post.comments}
+                      </button>
+
+                      <button
+                        onClick={() => voicePost(post.id)}
+                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
+                      >
+                        🎙 Voice
+                      </button>
+
+                      <button
+                        onClick={() => archivePost(post.id)}
+                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
+                      >
+                        ▱ {post.archived ? 'Saved' : 'Archive'}
+                      </button>
+
+                      <button className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black">
+                        ↗ Reshare
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))}
+            </div>
           </div>
         </section>
 
-        <aside className="hidden border-l border-black/10 bg-white/60 p-6 backdrop-blur-3xl dark:border-white/10 dark:bg-white/[0.04] xl:block">
-          <div className="rounded-[38px] border border-black/10 bg-white/70 p-6 dark:border-white/10 dark:bg-white/[0.05]">
-            <h3 className="text-3xl font-black tracking-[-0.08em]">Your EVRY</h3>
-            <div className="mt-6 space-y-4">
-              {['24h Pulse Feed', 'Saved Archive', 'Voice Comments', 'Reshare Memory', 'Profile Presence'].map((item) => (
-                <div key={item} className="rounded-[24px] bg-black/5 p-4 font-black dark:bg-white/5">
-                  {item}
+        <aside className="hidden border-l border-white/5 bg-[#070914]/80 px-5 py-8 backdrop-blur-3xl xl:block">
+          <div className="mb-6 flex justify-end gap-6 text-2xl">
+            <button>⌕</button>
+            <button>✧</button>
+            <button>＋</button>
+            <button>☵</button>
+            <button>♢</button>
+          </div>
+
+          <div className="mb-6 rounded-[24px] border border-white/8 bg-[#0b1020]/85 p-6 shadow-2xl">
+            <div className="mb-5 flex items-center justify-between">
+              <h3 className="text-2xl font-black">Stories</h3>
+              <button className="text-sm font-black text-blue-400">See all</button>
+            </div>
+
+            <div className="flex gap-4 overflow-hidden">
+              {stories.map((story) => (
+                <div key={story.name} className="min-w-[58px] text-center">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-fuchsia-500 bg-[#101322] p-[2px]">
+                    {story.img ? (
+                      <img src={story.img} alt="" className="h-full w-full rounded-full object-cover" />
+                    ) : (
+                      <span className="text-2xl font-black">E</span>
+                    )}
+                  </div>
+                  <p className="mt-2 truncate text-xs">{story.name}</p>
                 </div>
               ))}
             </div>
           </div>
-        </aside>
-      </section>
 
-      {activePost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xl">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[44px] bg-white p-6 text-black shadow-2xl dark:bg-[#090910] dark:text-white">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-3xl font-black tracking-[-0.08em]">{activePost.title}</h2>
-              <button onClick={() => setActivePost(null)} className="rounded-full bg-black px-4 py-2 font-black text-white dark:bg-white dark:text-black">
-                Close
-              </button>
-            </div>
+          <div className="mb-6 rounded-[24px] border border-white/8 bg-[#0b1020]/85 p-6 shadow-2xl">
+            <h3 className="text-2xl font-black">EVRY Flow</h3>
 
-            <img src={activePost.image} alt="" className="mb-5 h-72 w-full rounded-[30px] object-cover" />
-            <p className="text-lg opacity-75">{activePost.text}</p>
-
-            <div className="mt-6 rounded-[28px] bg-black/5 p-5 dark:bg-white/5">
-              <h3 className="mb-4 font-black">Comments</h3>
-              <div className="space-y-3">
-                {activePost.comments.map((c, i) => (
-                  <p key={i} className="rounded-[18px] bg-white p-3 dark:bg-black/40">
-                    {c}
-                  </p>
-                ))}
-              </div>
-
-              <div className="mt-4 flex gap-3">
-                <input
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Write a comment..."
-                  className="flex-1 rounded-[18px] bg-white px-4 py-3 outline-none dark:bg-black/40"
-                />
-                <button onClick={addComment} className="rounded-[18px] bg-black px-5 py-3 font-black text-white dark:bg-white dark:text-black">
-                  Send
-                </button>
-              </div>
-
-              <button
-                onClick={() => addVoiceComment(activePost.id)}
-                className="mt-4 w-full rounded-[18px] bg-fuchsia-500 px-5 py-3 font-black text-white"
-              >
-                🎙 Add Voice Comment Demo
-              </button>
+            <div className="mt-6 space-y-6">
+              {[
+                ['▣', 'Post expires in 24h', 'Everything moves. Nothing stays unless you save.'],
+                ['▱', 'Save to Archive', 'Keep what matters. Forever.'],
+                ['🎙', 'Voice Comments', 'Speak your thoughts. Be real.'],
+                ['↗', 'Reshare Anytime', 'Bring back memories. Share again.'],
+              ].map(([icon, title, text]) => (
+                <div key={title} className="flex items-center gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-fuchsia-500/15 text-xl text-fuchsia-400">
+                    {icon}
+                  </div>
+                  <div>
+                    <p className="font-black">{title}</p>
+                    <p className="text-sm text-white/45">{text}</p>
+                  </div>
+                  <span className="ml-auto text-white/35">›</span>
+                </div>
+              ))}
             </div>
           </div>
-        </div>
-      )}
+
+          <div className="rounded-[24px] bg-[radial-gradient(circle_at_80%_90%,rgba(37,99,235,0.8),transparent_34%),radial-gradient(circle_at_20%_80%,rgba(217,70,239,0.6),transparent_35%),#160f34] p-7 shadow-2xl">
+            <h3 className="text-xl font-black">Today&apos;s Inspiration</h3>
+            <p className="mt-10 text-center text-xl leading-relaxed text-white/80">
+              “Life is a collection of moments. Make yours unforgettable.”
+            </p>
+          </div>
+        </aside>
+      </section>
     </main>
   );
 }

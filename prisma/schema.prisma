@@ -5,3 +5,20 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model Post {
+  id             String   @id @default(cuid())
+  clerkUserId    String
+  authorName     String
+  authorUsername String?
+  content        String
+  imageUrl       String?
+  type           String   @default("TEXT")
+  likes          Int      @default(0)
+  comments       Int      @default(0)
+  voiceComments  Int      @default(0)
+  archived       Boolean  @default(false)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
