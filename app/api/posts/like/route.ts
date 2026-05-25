@@ -1,79 +1,223 @@
-import { NextResponse } from 'next/server';
-import { auth, currentUser } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
+import { NextResponse } from 'next/server';
 
-export async function POST(request: Request) {
+export async function POST(req: Request) {
   try {
     const { userId } = await auth();
-    const user = await currentUser();
 
-    if (!userId || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
     }
 
-    const body = await request.json();
-    const postId = String(body.postId || '');
+    const body = await req.json();
 
-    if (!postId) {
-      return NextResponse.json({ error: 'Post ID is required' }, { status: 400 });
-    }
+    const {
+      postId,
+      action,
+    }: {
+      postId: string;
+      action: 'LIKE' | 'DISLIKE';
+    } = body;
 
-    const existing = await prisma.like.findFirst({
-      where: {
-        postId,
-        clerkUserId: userId,
-      },
-    });
-
-    if (existing) {
-      await prisma.like.delete({
-        where: {
-          id: existing.id,
-        },
-      });
-
-      await prisma.post.update({
-        where: {
-          id: postId,
-        },
-        data: {
-          likes: {
-            decrement: 1,
-          },
-        },
-      });
-
-      return NextResponse.json({ liked: false });
-    }
-
-    await prisma.like.create({
-      data: {
-        postId,
-        clerkUserId: userId,
-        userName:
-          user.firstName ||
-          user.username ||
-          user.emailAddresses[0]?.emailAddress ||
-          'EVRY User',
-      },
-    });
-
-    await prisma.post.update({
+    const post = await prisma.post.findUnique({
       where: {
         id: postId,
       },
-      data: {
-        likes: {
-          increment: 1,
-        },
-      },
     });
 
-    return NextResponse.json({ liked: true });
+    if (!post) {
+      return NextResponse.json(
+        { error: 'Post not found' },
+        { status: 404 }
+      );
+    }
+
+    /*
+      =========================
+      LIKE
+      =========================
+    */
+
+    if (action === 'LIKE') {
+      const existingLike = await prisma.like.findFirst({
+        where: {
+          postId,
+          clerkUserId: userId,
+        },
+      });
+
+      const existingDislike = await prisma.dislike.findFirst({
+        where: {
+          postId,
+          clerkUserId: userId,
+        },
+      });
+
+      await prisma.$transaction(async (tx) => {
+        /*
+          remove dislike first
+        */
+        if (existingDislike) {
+          await tx.dislike.delete({
+            where: {
+              id: existingDislike.id,
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              dislikes: {
+                decrement: 1,
+              },
+            },
+          });
+        }
+
+        /*
+          toggle like
+        */
+        if (existingLike) {
+          await tx.like.delete({
+            where: {
+              id: existingLike.id,
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              likes: {
+                decrement: 1,
+              },
+            },
+          });
+        } else {
+          await tx.like.create({
+            data: {
+              postId,
+              clerkUserId: userId,
+              userName: 'User',
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              likes: {
+                increment: 1,
+              },
+            },
+          });
+        }
+      });
+    }
+
+    /*
+      =========================
+      DISLIKE
+      =========================
+    */
+
+    if (action === 'DISLIKE') {
+      const existingLike = await prisma.like.findFirst({
+        where: {
+          postId,
+          clerkUserId: userId,
+        },
+      });
+
+      const existingDislike = await prisma.dislike.findFirst({
+        where: {
+          postId,
+          clerkUserId: userId,
+        },
+      });
+
+      await prisma.$transaction(async (tx) => {
+        /*
+          remove like first
+        */
+        if (existingLike) {
+          await tx.like.delete({
+            where: {
+              id: existingLike.id,
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              likes: {
+                decrement: 1,
+              },
+            },
+          });
+        }
+
+        /*
+          toggle dislike
+        */
+        if (existingDislike) {
+          await tx.dislike.delete({
+            where: {
+              id: existingDislike.id,
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              dislikes: {
+                decrement: 1,
+              },
+            },
+          });
+        } else {
+          await tx.dislike.create({
+            data: {
+              postId,
+              clerkUserId: userId,
+              userName: 'User',
+            },
+          });
+
+          await tx.post.update({
+            where: {
+              id: postId,
+            },
+            data: {
+              dislikes: {
+                increment: 1,
+              },
+            },
+          });
+        }
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+    });
   } catch (error) {
-    console.error('LIKE POST failed:', error);
+    console.error(error);
+
     return NextResponse.json(
-      { error: 'Failed to like post' },
+      { error: 'Something went wrong' },
       { status: 500 }
     );
   }
