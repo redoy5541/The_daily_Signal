@@ -14,7 +14,6 @@ export async function POST(request: Request) {
     const body = await request.json();
 
     const postId = String(body.postId || '');
-    const parentId = body.parentId ? String(body.parentId) : null;
     const type = String(body.type || 'TEXT');
     const content = body.content ? String(body.content).trim() : null;
     const voiceUrl = body.voiceUrl ? String(body.voiceUrl) : null;
@@ -30,39 +29,36 @@ export async function POST(request: Request) {
       );
     }
 
-    const comment = await prisma.$transaction(async (tx) => {
-      const created = await tx.comment.create({
-        data: {
-          postId,
-          parentId,
-          clerkUserId: userId,
-          userName:
-            user.firstName ||
-            user.username ||
-            user.emailAddresses[0]?.emailAddress ||
-            'EVRY User',
-          type,
-          content,
-          voiceUrl,
-        },
-      });
+    const comment = await prisma.comment.create({
+      data: {
+        postId,
+        clerkUserId: userId,
+        userName:
+          user.firstName ||
+          user.username ||
+          user.emailAddresses[0]?.emailAddress ||
+          'EVRY User',
+        type,
+        content,
+        voiceUrl,
+      },
+    });
 
-      await tx.post.update({
-        where: {
-          id: postId,
+    await prisma.post.update({
+      where: { id: postId },
+      data: {
+        comments: {
+          increment: 1,
         },
-        data: {
-          comments: { increment: 1 },
-          ...(voiceUrl ? { voiceComments: { increment: 1 } } : {}),
-        },
-      });
-
-      return created;
+      },
     });
 
     return NextResponse.json(comment, { status: 201 });
   } catch (error) {
     console.error('CREATE COMMENT failed:', error);
-    return NextResponse.json({ error: 'Failed to create comment' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to create comment' },
+      { status: 500 }
+    );
   }
 }
