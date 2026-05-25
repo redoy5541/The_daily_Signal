@@ -1,125 +1,296 @@
 'use client';
 
-import { UserButton, useUser } from '@clerk/nextjs';
-import { useMemo, useState } from 'react';
+import { useClerk, UserButton, useUser } from '@clerk/nextjs';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 type Post = {
-  id: number;
-  author: string;
-  handle: string;
-  time: string;
-  text: string;
-  image?: string;
-  title?: string;
-  subtitle?: string;
+  id: string;
+  clerkUserId?: string;
+  content: string;
+  imageUrl?: string | null;
+  type: string;
+  visibility?: string;
+  createdAt: string;
+  expiresAt: string;
+  authorName: string;
+  authorUsername?: string | null;
   likes: number;
   comments: number;
-  voice: number;
+  voiceComments: number;
   archived: boolean;
 };
 
-const starterPosts: Post[] = [
-  {
-    id: 1,
-    author: 'tina',
-    handle: '@you',
-    time: '3s ago',
-    text: 'hello',
-    likes: 0,
-    comments: 0,
-    voice: 0,
-    archived: false,
-  },
-  {
-    id: 2,
-    author: 'tina',
-    handle: '@you',
-    time: '1m ago',
-    text: 'Nature always heals.',
-    title: 'Enjoying the moment 🌅',
-    image:
-      'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1800&auto=format&fit=crop',
-    likes: 2,
-    comments: 1,
-    voice: 0,
-    archived: false,
-  },
-];
-
-const stories = [
-  { name: 'Your story', img: '' },
-  {
-    name: 'alex',
-    img: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=400&auto=format&fit=crop',
-  },
-  {
-    name: 'mila',
-    img: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=400&auto=format&fit=crop',
-  },
-  {
-    name: 'john',
-    img: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=400&auto=format&fit=crop',
-  },
-  {
-    name: 'sara',
-    img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400&auto=format&fit=crop',
-  },
-];
+const storyUsers = ['You', 'Alex', 'Mila', 'John', 'Sara', 'Nora', 'Kai', 'Ava', 'Leo', 'Zane'];
 
 export default function HomeClient() {
   const { user } = useUser();
-  const [posts, setPosts] = useState<Post[]>(starterPosts);
+  const { signOut } = useClerk();
+
+  const [posts, setPosts] = useState<Post[]>([]);
   const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'Text' | 'Photo' | 'Video' | 'Voice' | 'Mood'>('Text');
+  const [mode, setMode] = useState<'TEXT' | 'MEDIA' | 'VOICE' | 'MOOD'>('TEXT');
+  const [visibility, setVisibility] = useState<'EVERYONE' | 'FRIENDS' | 'ONLY_ME'>('EVERYONE');
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [mediaKind, setMediaKind] = useState<'IMAGE' | 'VIDEO' | 'VOICE' | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const [profilePreview, setProfilePreview] = useState<string | null>(null);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
+
+  const [isRecordingPost, setIsRecordingPost] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const profileInputRef = useRef<HTMLInputElement | null>(null);
+  const storiesRef = useRef<HTMLDivElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const displayName = useMemo(() => {
-    return user?.firstName || user?.username || 'tina';
+    return user?.firstName || user?.username || 'EVRY User';
   }, [user]);
 
-  const createPost = () => {
-    if (!draft.trim()) return;
+  useEffect(() => {
+    const savedProfile = localStorage.getItem('evry_profile_photo');
+    const savedProfileExpires = localStorage.getItem('evry_profile_photo_expires');
 
-    const newPost: Post = {
-      id: Date.now(),
-      author: displayName,
-      handle: '@you',
-      time: 'now',
-      text: draft,
-      likes: 0,
-      comments: 0,
-      voice: 0,
-      archived: false,
+    if (savedProfile && savedProfileExpires && Date.now() < Number(savedProfileExpires)) {
+      setProfilePreview(savedProfile);
+    } else {
+      localStorage.removeItem('evry_profile_photo');
+      localStorage.removeItem('evry_profile_photo_expires');
+    }
+  }, []);
+
+  async function loadPosts() {
+    const res = await fetch('/api/posts', { cache: 'no-store' });
+    if (!res.ok) return;
+
+    const data = await res.json();
+    setPosts(data);
+  }
+
+  useEffect(() => {
+    loadPosts();
+  }, []);
+
+  function chooseMode(nextMode: 'TEXT' | 'MEDIA' | 'VOICE' | 'MOOD') {
+    setMode(nextMode);
+
+    if (nextMode === 'MEDIA') {
+      setTimeout(() => fileInputRef.current?.click(), 50);
+    }
+  }
+
+  function clearComposer() {
+    setDraft('');
+    setMediaPreview(null);
+    setMediaKind(null);
+    setMode('TEXT');
+    setVisibility('EVERYONE');
+  }
+
+  function handleFile(file: File | undefined) {
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      setMediaPreview(String(reader.result));
+      setMediaKind(file.type.startsWith('video') ? 'VIDEO' : 'IMAGE');
+      setMode('MEDIA');
     };
 
-    setPosts([newPost, ...posts]);
-    setDraft('');
-  };
+    reader.readAsDataURL(file);
+  }
 
-  const likePost = (id: number) => {
-    setPosts(posts.map((post) => (post.id === id ? { ...post, likes: post.likes + 1 } : post)));
-  };
+  function handleProfilePhoto(file: File | undefined) {
+    if (!file) return;
 
-  const commentPost = (id: number) => {
-    setPosts(posts.map((post) => (post.id === id ? { ...post, comments: post.comments + 1 } : post)));
-  };
+    const reader = new FileReader();
 
-  const voicePost = (id: number) => {
-    setPosts(posts.map((post) => (post.id === id ? { ...post, voice: post.voice + 1 } : post)));
-  };
+    reader.onload = () => {
+      const image = String(reader.result);
+      const expires = Date.now() + 24 * 60 * 60 * 1000;
 
-  const archivePost = (id: number) => {
-    setPosts(posts.map((post) => (post.id === id ? { ...post, archived: !post.archived } : post)));
-  };
+      localStorage.setItem('evry_profile_photo', image);
+      localStorage.setItem('evry_profile_photo_expires', String(expires));
+      setProfilePreview(image);
+    };
+
+    reader.readAsDataURL(file);
+  }
+
+  async function startVoiceRecordingForPost() {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+
+    mediaRecorderRef.current = recorder;
+    audioChunksRef.current = [];
+
+    recorder.ondataavailable = (event) => {
+      audioChunksRef.current.push(event.data);
+    };
+
+    recorder.onstop = () => {
+      const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        setMediaPreview(String(reader.result));
+        setMediaKind('VOICE');
+        setMode('VOICE');
+      };
+
+      reader.readAsDataURL(audioBlob);
+      stream.getTracks().forEach((track) => track.stop());
+    };
+
+    recorder.start();
+    setIsRecordingPost(true);
+  }
+
+  function stopVoiceRecordingForPost() {
+    mediaRecorderRef.current?.stop();
+    setIsRecordingPost(false);
+  }
+
+  async function publishPost() {
+    if (!draft.trim() && !mediaPreview) return;
+
+    setLoading(true);
+
+    const finalType =
+      mode === 'VOICE'
+        ? 'VOICE'
+        : mode === 'MEDIA' && mediaKind === 'VIDEO'
+        ? 'VIDEO'
+        : mode === 'MEDIA'
+        ? 'IMAGE'
+        : mode;
+
+    const res = await fetch('/api/posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        content: draft,
+        imageUrl: mediaPreview,
+        type: finalType,
+        visibility,
+      }),
+    });
+
+    if (res.ok) {
+      clearComposer();
+      await loadPosts();
+    }
+
+    setLoading(false);
+  }
+
+  async function archivePost(postId: string) {
+    const res = await fetch('/api/posts', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId }),
+    });
+
+    if (res.ok) await loadPosts();
+  }
+
+  async function deletePost(postId: string) {
+    if (!confirm('Delete this post?')) return;
+
+    const res = await fetch('/api/posts/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId }),
+    });
+
+    if (res.ok) {
+      await loadPosts();
+    } else {
+      alert('Delete API is missing. I need to add app/api/posts/delete/route.ts next.');
+    }
+  }
+
+  function startEdit(post: Post) {
+    setEditingPostId(post.id);
+    setEditDraft(post.content || '');
+  }
+
+  async function saveEdit(postId: string) {
+    const res = await fetch('/api/posts/edit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ postId, content: editDraft }),
+    });
+
+    if (res.ok) {
+      setEditingPostId(null);
+      setEditDraft('');
+      await loadPosts();
+    } else {
+      alert('Edit API is missing. I need to add app/api/posts/edit/route.ts next.');
+    }
+  }
+
+  function getTimeLeft(expiresAt: string, archived: boolean) {
+    if (archived) return 'Saved forever';
+
+    const diff = new Date(expiresAt).getTime() - Date.now();
+    if (diff <= 0) return 'Expired';
+
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff / (1000 * 60)) % 60);
+
+    return `${hours}h ${minutes}m left`;
+  }
+
+  function scrollStories(direction: 'left' | 'right') {
+    storiesRef.current?.scrollBy({
+      left: direction === 'left' ? -220 : 220,
+      behavior: 'smooth',
+    });
+  }
+
+  function Avatar({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+    const sizeClass =
+      size === 'lg' ? 'h-16 w-16' : size === 'sm' ? 'h-10 w-10' : 'h-12 w-12';
+
+    return (
+      <button
+        onClick={() => profileInputRef.current?.click()}
+        className={`${sizeClass} overflow-hidden rounded-full border border-fuchsia-500 bg-white text-xl font-black text-black dark:bg-[#101322] dark:text-white`}
+      >
+        {profilePreview ? (
+          <img src={profilePreview} alt="Profile" className="h-full w-full object-cover" />
+        ) : (
+          'E'
+        )}
+      </button>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-[#050713] text-white">
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.18),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.16),transparent_32%),linear-gradient(135deg,#050713_0%,#050713_45%,#070b18_100%)]" />
+    <main className="min-h-screen bg-[#f7f7fb] text-black transition-colors duration-500 dark:bg-[#050713] dark:text-white">
+      <input
+        ref={profileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => handleProfilePhoto(e.target.files?.[0])}
+      />
 
-      <section className="grid min-h-screen w-full xl:grid-cols-[255px_1fr_390px]">
-        <aside className="hidden border-r border-white/5 bg-[#070914]/80 px-5 py-8 backdrop-blur-3xl xl:flex xl:flex-col">
+      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.16),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.13),transparent_32%),linear-gradient(135deg,#f7f7fb_0%,#ffffff_45%,#f1f5f9_100%)] dark:bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.18),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.16),transparent_32%),linear-gradient(135deg,#050713_0%,#050713_45%,#070b18_100%)]" />
+
+      <section className="grid min-h-screen w-full xl:grid-cols-[255px_minmax(0,1fr)_390px]">
+        <aside className="hidden border-r border-black/10 bg-white/70 px-5 py-8 backdrop-blur-3xl dark:border-white/5 dark:bg-[#070914]/80 xl:flex xl:flex-col">
           <div className="mb-8">
             <h1 className="text-3xl font-black tracking-[0.35em]">EVRY</h1>
-            <p className="mt-2 text-xs uppercase tracking-[0.5em] text-white/40">Social Future</p>
+            <p className="mt-2 text-xs uppercase tracking-[0.5em] text-black/40 dark:text-white/40">
+              Social Future
+            </p>
           </div>
 
           <nav className="space-y-3">
@@ -131,120 +302,177 @@ export default function HomeClient() {
               ['▣', 'Archive', 'Saved forever'],
               ['♙', 'Profile', 'Your space'],
               ['◌', 'Discover', 'Explore more'],
-              ['⚙', 'Settings', 'Customize'],
             ].map(([icon, label, sub], i) => (
               <button
                 key={label}
                 className={`group flex w-full items-center gap-4 rounded-[18px] px-4 py-3 text-left transition ${
                   i === 0
-                    ? 'bg-gradient-to-r from-fuchsia-600/80 to-blue-600/50 shadow-[0_0_35px_rgba(217,70,239,0.35)]'
-                    : 'hover:bg-white/8'
+                    ? 'bg-gradient-to-r from-fuchsia-600/80 to-blue-600/50 text-white shadow-[0_0_35px_rgba(217,70,239,0.35)]'
+                    : 'bg-black/[0.03] hover:bg-black/10 dark:bg-transparent dark:hover:bg-white/8'
                 }`}
               >
                 <span className="text-2xl">{icon}</span>
                 <span>
                   <span className="block font-black">{label}</span>
-                  {sub && <span className="block text-xs text-white/45">{sub}</span>}
+                  {sub && (
+                    <span className="block text-xs text-black/45 dark:text-white/45">
+                      {sub}
+                    </span>
+                  )}
                 </span>
               </button>
             ))}
+
+            <button
+              onClick={() => signOut({ redirectUrl: '/' })}
+              className="flex w-full items-center gap-4 rounded-[18px] px-4 py-3 text-left font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+            >
+              <span className="text-2xl">↩</span>
+              Logout
+            </button>
           </nav>
 
-          <div className="mt-auto">
-            <div className="mb-8 rounded-[18px] bg-[radial-gradient(circle_at_75%_25%,rgba(59,130,246,0.85),transparent_28%),radial-gradient(circle_at_80%_20%,rgba(217,70,239,0.8),transparent_35%),#171036] p-6 shadow-2xl">
-              <p className="text-xs uppercase tracking-[0.45em] text-white/60">EVRY Pulse</p>
-              <h2 className="mt-4 text-3xl font-black">24:00:00</h2>
-              <p className="mt-2 text-sm text-white/70">Every post lives for 24 hours</p>
-            </div>
-
-            <div className="border-t border-white/10 pt-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full border border-fuchsia-500 bg-[#101322] text-xl font-black">
-                  E
-                </div>
-                <div>
-                  <p className="font-black">{displayName}</p>
-                  <p className="text-sm text-white/45">@you</p>
-                </div>
-                <div className="ml-auto">
-                  <UserButton afterSignOutUrl="/" />
-                </div>
+          <div className="mt-auto border-t border-black/10 pt-5 dark:border-white/10">
+            <div className="flex items-center gap-3">
+              <Avatar />
+              <div>
+                <p className="font-black">{displayName}</p>
+                <p className="text-sm text-black/45 dark:text-white/45">
+                  profile photo lasts 24h
+                </p>
+              </div>
+              <div className="ml-auto">
+                <UserButton afterSignOutUrl="/" />
               </div>
             </div>
           </div>
         </aside>
 
-        <section className="min-w-0 px-5 py-7 md:px-8">
-          <div className="mx-auto max-w-[900px]">
-            <div className="mb-7 rounded-[24px] border border-white/8 bg-[#0b1020]/90 p-7 shadow-2xl backdrop-blur-3xl">
-              <h2 className="text-2xl font-black">Create a pulse...</h2>
+        <section className="min-w-0 px-4 py-6 md:px-8">
+          <div className="mx-auto w-full max-w-[980px]">
+            <div className="mb-7 rounded-[24px] border border-black/10 bg-white/80 p-7 shadow-2xl backdrop-blur-3xl dark:border-white/8 dark:bg-[#0b1020]/90">
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <h2 className="text-2xl font-black">Create a pulse...</h2>
 
-              <div className="mt-6 flex flex-wrap gap-8 border-b border-white/10 pb-4">
-                {['Text', 'Photo', 'Video', 'Voice', 'Mood'].map((item) => (
+                {(draft || mediaPreview) && (
                   <button
-                    key={item}
-                    onClick={() => setMode(item as typeof mode)}
+                    onClick={clearComposer}
+                    className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+                  >
+                    ✕ Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-6 border-b border-black/10 pb-4 dark:border-white/10">
+                {[
+                  ['TEXT', '▣ Text'],
+                  ['MEDIA', '▧ Media'],
+                  ['VOICE', '♩ Voice'],
+                  ['MOOD', '☺ Mood'],
+                ].map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => chooseMode(key as 'TEXT' | 'MEDIA' | 'VOICE' | 'MOOD')}
                     className={`pb-3 text-sm font-black transition ${
-                      mode === item
-                        ? 'border-b-2 border-fuchsia-500 text-white'
-                        : 'text-white/55 hover:text-white'
+                      mode === key
+                        ? 'border-b-2 border-fuchsia-500 text-fuchsia-500 dark:text-white'
+                        : 'text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white'
                     }`}
                   >
-                    {item === 'Text' && '▣ '}
-                    {item === 'Photo' && '▧ '}
-                    {item === 'Video' && '▻ '}
-                    {item === 'Voice' && '♩ '}
-                    {item === 'Mood' && '☺ '}
-                    {item}
+                    {label}
                   </button>
                 ))}
               </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,video/*"
+                className="hidden"
+                onChange={(e) => handleFile(e.target.files?.[0])}
+              />
+
+              {mode === 'VOICE' && (
+                <div className="mt-5">
+                  {!isRecordingPost ? (
+                    <button
+                      onClick={startVoiceRecordingForPost}
+                      className="rounded-full bg-red-500 px-6 py-3 font-black text-white"
+                    >
+                      🎙 Start Live Recording
+                    </button>
+                  ) : (
+                    <button
+                      onClick={stopVoiceRecordingForPost}
+                      className="rounded-full bg-black px-6 py-3 font-black text-white dark:bg-white dark:text-black"
+                    >
+                      ■ Stop Recording
+                    </button>
+                  )}
+                </div>
+              )}
 
               <textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={
-                  mode === 'Photo'
-                    ? 'Write a status for your photo...'
-                    : mode === 'Voice'
-                    ? 'Say something with your voice...'
-                    : "What's on your mind?"
-                }
-                className="mt-6 h-20 w-full resize-none bg-transparent text-lg outline-none placeholder:text-white/45"
+                placeholder="What's on your mind?"
+                className="mt-6 h-20 w-full resize-none bg-transparent text-lg outline-none placeholder:text-black/40 dark:placeholder:text-white/45"
               />
 
+              {mediaPreview && (
+                <div className="relative mt-5 overflow-hidden rounded-[20px] border border-black/10 dark:border-white/10">
+                  <button
+                    onClick={() => {
+                      setMediaPreview(null);
+                      setMediaKind(null);
+                      setMode('TEXT');
+                    }}
+                    className="absolute right-3 top-3 z-20 rounded-full bg-red-500 px-3 py-2 text-xs font-black text-white"
+                  >
+                    ✕
+                  </button>
+
+                  {mediaKind === 'VOICE' ? (
+                    <div className="bg-black/5 p-5 dark:bg-white/5">
+                      <audio src={mediaPreview} controls className="w-full" />
+                    </div>
+                  ) : mediaKind === 'VIDEO' ? (
+                    <video src={mediaPreview} controls className="max-h-[360px] w-full object-cover" />
+                  ) : (
+                    <img src={mediaPreview} alt="Preview" className="max-h-[360px] w-full object-cover" />
+                  )}
+                </div>
+              )}
+
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex gap-6 text-sm font-bold text-white/75">
-                  <button>◎ Everyone</button>
-                  <button>▱ Archive option</button>
-                  <button>ⓘ</button>
+                <div className="flex flex-wrap gap-3 text-sm font-bold">
+                  {[
+                    ['EVERYONE', '◎ Everyone'],
+                    ['FRIENDS', '◉ Friends'],
+                    ['ONLY_ME', '◌ Myself'],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setVisibility(key as 'EVERYONE' | 'FRIENDS' | 'ONLY_ME')}
+                      className={`rounded-full px-4 py-2 transition ${
+                        visibility === key
+                          ? 'bg-fuchsia-500 text-white'
+                          : 'bg-black/5 text-black/60 hover:bg-black/10 dark:bg-white/5 dark:text-white/60 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
                 <button
-                  onClick={createPost}
-                  className="rounded-[20px] bg-gradient-to-r from-fuchsia-500 to-blue-500 px-8 py-4 font-black shadow-[0_0_30px_rgba(217,70,239,0.35)] transition hover:-translate-y-1"
+                  onClick={publishPost}
+                  disabled={loading}
+                  className="rounded-[20px] bg-gradient-to-r from-fuchsia-500 to-blue-500 px-8 py-4 font-black text-white shadow-[0_0_30px_rgba(217,70,239,0.35)] transition hover:-translate-y-1 disabled:opacity-50"
                 >
-                  ⚡ Publish Pulse
+                  {loading ? 'Publishing...' : '⚡ Publish Pulse'}
                 </button>
-              </div>
-            </div>
-
-            <div className="mb-5 flex items-center justify-between">
-              <div className="flex gap-8">
-                {['For You', 'Following', 'Saved'].map((tab, i) => (
-                  <button
-                    key={tab}
-                    className={`pb-4 font-black ${
-                      i === 0 ? 'border-b-2 border-fuchsia-500 text-white' : 'text-white/45'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
-              </div>
-
-              <div className="text-sm text-white/55">
-                Sort by: <span className="font-black text-white">Latest</span>
               </div>
             </div>
 
@@ -252,74 +480,102 @@ export default function HomeClient() {
               {posts.map((post) => (
                 <article
                   key={post.id}
-                  className="overflow-hidden rounded-[24px] border border-white/8 bg-[#0b1020]/85 shadow-2xl backdrop-blur-3xl"
+                  className="overflow-hidden rounded-[24px] border border-black/10 bg-white/80 shadow-2xl backdrop-blur-3xl dark:border-white/8 dark:bg-[#0b1020]/85"
                 >
-                  {post.image && (
+                  {post.imageUrl && (
                     <div className="relative">
-                      <img src={post.image} alt="" className="h-[360px] w-full object-cover" />
-                      <div className="absolute right-6 top-6 rounded-full bg-[#0b1020]/85 px-5 py-3 text-sm font-bold">
-                        23h 58m left
-                      </div>
+                      {post.type === 'VOICE' ? (
+                        <div className="bg-black/5 p-8 dark:bg-white/5">
+                          <audio src={post.imageUrl} controls className="w-full" />
+                        </div>
+                      ) : post.type === 'VIDEO' || post.imageUrl.startsWith('data:video') ? (
+                        <video src={post.imageUrl} controls className="h-[360px] w-full object-cover" />
+                      ) : (
+                        <img src={post.imageUrl} alt="EVRY post" className="h-[360px] w-full object-cover" />
+                      )}
 
-                      <div className="absolute bottom-7 left-7">
-                        <h2 className="text-3xl font-black">{post.title}</h2>
-                        <p className="mt-2 text-xl">{post.text}</p>
+                      <div className="absolute right-6 top-6 rounded-full bg-white/85 px-5 py-3 text-sm font-bold text-black dark:bg-[#0b1020]/85 dark:text-white">
+                        {getTimeLeft(post.expiresAt, post.archived)}
                       </div>
                     </div>
                   )}
 
                   <div className="p-6">
                     <div className="mb-5 flex items-center gap-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-fuchsia-500 bg-[#101322] text-xl font-black">
-                        E
-                      </div>
-
+                      <Avatar />
                       <div>
-                        <p className="font-black">{post.author}</p>
-                        <p className="text-sm text-white/50">
-                          {post.handle} · {post.time}
+                        <p className="font-black">{post.authorName}</p>
+                        <p className="text-sm text-black/50 dark:text-white/50">
+                          @{post.authorUsername || 'you'} · {post.visibility || 'EVERYONE'}
                         </p>
                       </div>
-
-                      {!post.image && (
-                        <div className="ml-auto rounded-full bg-[#11172a] px-4 py-2 text-sm text-white/70">
-                          23h 59m left
-                        </div>
-                      )}
                     </div>
 
-                    {!post.image && <p className="mb-5 text-2xl font-black">{post.text}</p>}
+                    {editingPostId === post.id ? (
+                      <div className="mb-5">
+                        <textarea
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          className="h-24 w-full resize-none rounded-2xl border border-black/10 bg-white/70 p-4 outline-none dark:border-white/10 dark:bg-white/5"
+                        />
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            onClick={() => saveEdit(post.id)}
+                            className="rounded-full bg-fuchsia-500 px-4 py-2 text-xs font-black text-white"
+                          >
+                            Save
+                          </button>
+                          <button
+                            onClick={() => setEditingPostId(null)}
+                            className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      post.content && (
+                        <p className="mb-5 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+                          {post.content}
+                        </p>
+                      )
+                    )}
 
-                    <div className="grid gap-3 sm:grid-cols-5">
-                      <button
-                        onClick={() => likePost(post.id)}
-                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
-                      >
+                    <div className="flex flex-wrap gap-2">
+                      <button className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black">
                         ❤️ {post.likes}
                       </button>
 
-                      <button
-                        onClick={() => commentPost(post.id)}
-                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
-                      >
+                      <button className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black">
                         💬 {post.comments}
                       </button>
 
-                      <button
-                        onClick={() => voicePost(post.id)}
-                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
-                      >
+                      <button className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black">
                         🎙 Voice
                       </button>
 
                       <button
+                        onClick={() => startEdit(post)}
+                        className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
+                      >
+                        ✎ Edit
+                      </button>
+
+                      <button
                         onClick={() => archivePost(post.id)}
-                        className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black"
+                        className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
                       >
                         ▱ {post.archived ? 'Saved' : 'Archive'}
                       </button>
 
-                      <button className="rounded-full border border-white/10 px-5 py-3 font-black transition hover:bg-white hover:text-black">
+                      <button
+                        onClick={() => deletePost(post.id)}
+                        className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
+                      >
+                        ✕ Delete
+                      </button>
+
+                      <button className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black">
                         ↗ Reshare
                       </button>
                     </div>
@@ -330,66 +586,27 @@ export default function HomeClient() {
           </div>
         </section>
 
-        <aside className="hidden border-l border-white/5 bg-[#070914]/80 px-5 py-8 backdrop-blur-3xl xl:block">
-          <div className="mb-6 flex justify-end gap-6 text-2xl">
-            <button>⌕</button>
-            <button>✧</button>
-            <button>＋</button>
-            <button>☵</button>
-            <button>♢</button>
-          </div>
+        <aside className="hidden border-l border-black/10 bg-white/70 px-5 py-8 backdrop-blur-3xl dark:border-white/5 dark:bg-[#070914]/80 xl:block">
+          <div
+            className="mb-6 rounded-[24px] border border-black/10 bg-white/80 p-6 shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/85"
+            onMouseMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              const middle = box.left + box.width / 2;
+              scrollStories(e.clientX < middle ? 'left' : 'right');
+            }}
+          >
+            <h3 className="text-2xl font-black">Stories</h3>
 
-          <div className="mb-6 rounded-[24px] border border-white/8 bg-[#0b1020]/85 p-6 shadow-2xl">
-            <div className="mb-5 flex items-center justify-between">
-              <h3 className="text-2xl font-black">Stories</h3>
-              <button className="text-sm font-black text-blue-400">See all</button>
-            </div>
-
-            <div className="flex gap-4 overflow-hidden">
-              {stories.map((story) => (
-                <div key={story.name} className="min-w-[58px] text-center">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-fuchsia-500 bg-[#101322] p-[2px]">
-                    {story.img ? (
-                      <img src={story.img} alt="" className="h-full w-full rounded-full object-cover" />
-                    ) : (
-                      <span className="text-2xl font-black">E</span>
-                    )}
+            <div ref={storiesRef} className="mt-5 flex gap-4 overflow-x-auto scroll-smooth pb-2 [scrollbar-width:none]">
+              {storyUsers.map((story) => (
+                <div key={story} className="min-w-[64px] text-center">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-fuchsia-500 bg-white text-xl font-black shadow-lg dark:bg-[#101322]">
+                    {story[0].toUpperCase()}
                   </div>
-                  <p className="mt-2 truncate text-xs">{story.name}</p>
+                  <p className="mt-2 truncate text-xs">{story}</p>
                 </div>
               ))}
             </div>
-          </div>
-
-          <div className="mb-6 rounded-[24px] border border-white/8 bg-[#0b1020]/85 p-6 shadow-2xl">
-            <h3 className="text-2xl font-black">EVRY Flow</h3>
-
-            <div className="mt-6 space-y-6">
-              {[
-                ['▣', 'Post expires in 24h', 'Everything moves. Nothing stays unless you save.'],
-                ['▱', 'Save to Archive', 'Keep what matters. Forever.'],
-                ['🎙', 'Voice Comments', 'Speak your thoughts. Be real.'],
-                ['↗', 'Reshare Anytime', 'Bring back memories. Share again.'],
-              ].map(([icon, title, text]) => (
-                <div key={title} className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-fuchsia-500/15 text-xl text-fuchsia-400">
-                    {icon}
-                  </div>
-                  <div>
-                    <p className="font-black">{title}</p>
-                    <p className="text-sm text-white/45">{text}</p>
-                  </div>
-                  <span className="ml-auto text-white/35">›</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-[24px] bg-[radial-gradient(circle_at_80%_90%,rgba(37,99,235,0.8),transparent_34%),radial-gradient(circle_at_20%_80%,rgba(217,70,239,0.6),transparent_35%),#160f34] p-7 shadow-2xl">
-            <h3 className="text-xl font-black">Today&apos;s Inspiration</h3>
-            <p className="mt-10 text-center text-xl leading-relaxed text-white/80">
-              “Life is a collection of moments. Make yours unforgettable.”
-            </p>
           </div>
         </aside>
       </section>
