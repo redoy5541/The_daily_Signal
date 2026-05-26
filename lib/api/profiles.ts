@@ -6,8 +6,8 @@ export type PublicProfile = {
   username: string;
   displayName: string;
   bio?: string | null;
-  profileImageUrl?: string | null;
-  coverImageUrl?: string | null;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
 };
 
 export type ProfileResponse = {
@@ -19,10 +19,15 @@ export type ProfileResponse = {
     following: number;
   };
   isFollowing: boolean;
+  isOwner: boolean;
 };
 
 export function getProfile(username: string) {
   return apiRequest<ProfileResponse>(`/api/profiles/${username}`);
+}
+
+export function getCurrentProfile() {
+  return apiRequest<PublicProfile>('/api/me/profile', { cache: 'no-store' });
 }
 
 export function updateFollow(username: string, action: 'FOLLOW' | 'UNFOLLOW') {
@@ -30,5 +35,17 @@ export function updateFollow(username: string, action: 'FOLLOW' | 'UNFOLLOW') {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, action }),
+  });
+}
+
+export function updateCurrentProfile(input: {
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  bio?: string | null;
+}) {
+  return apiRequest<PublicProfile>('/api/me/profile', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
   });
 }

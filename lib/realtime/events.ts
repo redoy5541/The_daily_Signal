@@ -2,7 +2,7 @@ export type RealtimeEvent =
   | { type: 'POST_CREATED'; postId: string }
   | { type: 'POST_REACTION'; postId: string }
   | { type: 'COMMENT_CREATED'; postId: string; commentId: string }
-  | { type: 'MESSAGE_CREATED'; messageId: string; receiverId: string }
+  | { type: 'MESSAGE_CREATED'; messageId: string; conversationId: string }
   | { type: 'FOLLOW_CREATED'; profileId: string; followerId: string };
 
 type Listener = (event: RealtimeEvent) => void;

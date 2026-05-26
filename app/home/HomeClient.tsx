@@ -1,24 +1,28 @@
 'use client';
 
 import { useClerk, useUser } from '@clerk/nextjs';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChatPanel } from '@/components/chat/ChatPanel';
-import { Composer } from '@/components/composer/Composer';
-import { FeedSkeleton } from '@/components/feed/FeedSkeleton';
-import { Avatar } from '@/components/layout/Avatar';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Feed } from '@/components/feed/Feed';
+import { DesktopShell } from '@/components/layout/DesktopShell';
+import { MobileShell } from '@/components/layout/MobileShell';
 import { RightRail } from '@/components/layout/RightRail';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { Topbar } from '@/components/layout/Topbar';
+import { useNotifications } from '@/hooks/useNotifications';
 import { CameraModal } from '@/components/modals/CameraModal';
-import { DeleteModal } from '@/components/modals/DeleteModal';
-import { PostCard } from '@/components/post/PostCard';
+import { DeletePostModal } from '@/components/modals/DeletePostModal';
 import {
   addComment as addCommentRequest,
   deleteComment as deleteCommentRequest,
   editComment,
 } from '@/lib/api/comments';
 import { uploadMediaAsset } from '@/lib/api/media';
-import { saveFriends, saveMessages } from '@/lib/api/messages';
+import {
+  listConversation,
+  listFollowing,
+  sendMessageToUser,
+} from '@/lib/api/messages';
 import {
   archivePost as archivePostRequest,
   createPost,
@@ -27,13 +31,11 @@ import {
   listPosts,
   reactToPost as reactToPostRequest,
 } from '@/lib/api/posts';
-import {
-  getSavedCoverPhoto,
-  getSavedFriends,
-  getSavedMessages,
-  getSavedProfilePhoto,
-} from '@/lib/evry-storage';
+import { getCurrentProfile, updateCurrentProfile, updateFollow } from '@/lib/api/profiles';
+import { searchUsers } from '@/lib/api/search';
+import { listStories } from '@/lib/api/stories';
 import { rankPosts } from '@/lib/feed/ranking';
+import { evryTheme } from '@/lib/theme';
 import type {
   ChatMessage,
   CommentItem,
@@ -52,18 +54,24 @@ export default function HomeClient() {
   const queryClient = useQueryClient();
 
   const [posts, setPosts] = useState<Post[]>([]);
+  const [feedView, setFeedView] = useState<'EVERYONE' | 'FOLLOWING'>('EVERYONE');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<ComposerMode>('TEXT');
   const [visibility, setVisibility] = useState<Visibility>('EVERYONE');
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [mediaFile, setMediaFile] = useState<File | Blob | null>(null);
   const [mediaKind, setMediaKind] = useState<MediaKind>(null);
   const [loading, setLoading] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
   const [profilePreview, setProfilePreview] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [editMediaPreview, setEditMediaPreview] = useState<string | null>(null);
+  const [editMediaFile, setEditMediaFile] = useState<File | Blob | null>(null);
   const [editMediaKind, setEditMediaKind] = useState<MediaKind>(null);
 
   const [isRecordingPost, setIsRecordingPost] = useState(false);
@@ -82,7 +90,7 @@ export default function HomeClient() {
   const [activeChat, setActiveChat] = useState<Friend | null>(null);
   const [chatDraft, setChatDraft] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraFacingMode, setCameraFacingMode] = useState<'user' | 'environment'>('user');
@@ -90,14 +98,68 @@ export default function HomeClient() {
   const [isRecordingCamera, setIsRecordingCamera] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileTab, setMobileTab] = useState<MobileTab>('HOME');
+  const [isMobileLayout, setIsMobileLayout] = useState<boolean | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const postsQuery = useQuery({
-    queryKey: ['posts'],
-    queryFn: listPosts,
+  const postsQuery = useInfiniteQuery({
+    queryKey: ['posts', feedView, debouncedSearch],
+    queryFn: ({ pageParam }) =>
+      listPosts({
+        cursor: pageParam,
+        feed: feedView,
+        search: debouncedSearch,
+        limit: 10,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    staleTime: 30_000,
+  });
+  const currentProfileQuery = useQuery({
+    queryKey: ['current-profile'],
+    queryFn: getCurrentProfile,
+    enabled: Boolean(user),
+  });
+  const friendsQuery = useQuery({
+    queryKey: ['following'],
+    queryFn: listFollowing,
+  });
+  const storiesQuery = useQuery({
+    queryKey: ['stories'],
+    queryFn: listStories,
+  });
+  const userSearchTerm = `${friendNameDraft} ${friendUsernameDraft}`.trim();
+  const userSearchQuery = useQuery({
+    queryKey: ['search-users', userSearchTerm],
+    queryFn: () => searchUsers(userSearchTerm),
+    enabled: userSearchTerm.length > 1,
+  });
+  const accountSearchTerm = searchQuery.trim();
+  const accountSearchQuery = useQuery({
+    queryKey: ['account-search-users', accountSearchTerm],
+    queryFn: () => searchUsers(accountSearchTerm),
+    enabled: accountSearchTerm.length > 1,
+  });
+  const discoverUsersQuery = useQuery({
+    queryKey: ['discover-users'],
+    queryFn: () => searchUsers(''),
+    enabled: Boolean(user) && userSearchTerm.length === 0,
+  });
+  const conversationQuery = useQuery({
+    queryKey: ['conversation', activeChat?.username],
+    queryFn: () => listConversation(activeChat!.username),
+    enabled: Boolean(activeChat),
   });
 
+  const {
+    notifications,
+    unreadCount,
+    isLoading: notificationsLoading,
+    markAllRead,
+  } = useNotifications();
+
   const postsLoading = postsQuery.isLoading && posts.length === 0;
+  const isFetchingMore = postsQuery.isFetchingNextPage;
+  const hasMorePosts = Boolean(postsQuery.hasNextPage);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const editFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -128,14 +190,8 @@ export default function HomeClient() {
   }, [now, posts, user?.id]);
 
   const storyUsers = useMemo(() => {
-    return [
-      { name: displayName, avatar: 'E' },
-      ...friends.map((friend) => ({
-        name: friend.name,
-        avatar: friend.avatar,
-      })),
-    ];
-  }, [displayName, friends]);
+    return storiesQuery.data || [];
+  }, [storiesQuery.data]);
 
   const rankedPosts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -178,8 +234,22 @@ export default function HomeClient() {
   }, [posts]);
 
   useEffect(() => {
+    const syncTimer = window.setTimeout(() => setNow(Date.now()), 0);
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(syncTimer);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const syncLayout = () => setIsMobileLayout(mediaQuery.matches);
+
+    syncLayout();
+    mediaQuery.addEventListener('change', syncLayout);
+
+    return () => mediaQuery.removeEventListener('change', syncLayout);
   }, []);
 
   useEffect(() => {
@@ -203,23 +273,88 @@ export default function HomeClient() {
   }, []);
 
   useEffect(() => {
-    Promise.resolve().then(() => {
-      setProfilePreview(getSavedProfilePhoto());
-      setCoverPreview(getSavedCoverPhoto());
-      setFriends(getSavedFriends());
-      setChatMessages(getSavedMessages());
-    });
-  }, []);
+    if (!currentProfileQuery.data) return;
+
+    const syncTimer = window.setTimeout(() => {
+      setProfilePreview((current) => current || currentProfileQuery.data?.avatarUrl || null);
+      setCoverPreview((current) => current || currentProfileQuery.data?.coverUrl || null);
+    }, 0);
+
+    return () => window.clearTimeout(syncTimer);
+  }, [currentProfileQuery.data]);
+
+  useEffect(() => {
+    if (friendsQuery.data) {
+      const syncTimer = window.setTimeout(() => {
+        setFriends(friendsQuery.data || []);
+      }, 0);
+
+      return () => window.clearTimeout(syncTimer);
+    }
+  }, [friendsQuery.data]);
+
+  useEffect(() => {
+    if (conversationQuery.data) {
+      const syncTimer = window.setTimeout(() => {
+        setChatMessages(conversationQuery.data || []);
+      }, 0);
+
+      return () => window.clearTimeout(syncTimer);
+    }
+  }, [conversationQuery.data]);
 
   useEffect(() => {
     if (postsQuery.data) {
       const syncTimer = window.setTimeout(() => {
-        setPosts(postsQuery.data || []);
+        setPosts(postsQuery.data.pages.flatMap((page) => page.posts));
       }, 0);
 
       return () => window.clearTimeout(syncTimer);
     }
   }, [postsQuery.data]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 280);
+
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const syncTimer = window.setTimeout(() => {
+      setPosts([]);
+    }, 0);
+
+    return () => window.clearTimeout(syncTimer);
+  }, [feedView, debouncedSearch]);
+
+  const loadMorePosts = useCallback(async () => {
+    try {
+      if (!postsQuery.hasNextPage || postsQuery.isFetchingNextPage) return;
+      await postsQuery.fetchNextPage();
+    } catch {
+      showToast('Could not load more posts.', 'error');
+    }
+  }, [postsQuery]);
+
+  useEffect(() => {
+    if (!loadMoreRef.current || !hasMorePosts) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadMorePosts();
+        }
+      },
+      {
+        rootMargin: '220px',
+      }
+    );
+
+    observer.observe(loadMoreRef.current);
+    return () => observer.disconnect();
+  }, [hasMorePosts, loadMorePosts]);
 
   function showToast(text: string, tone: ToastMessage['tone'] = 'info') {
     const id = crypto.randomUUID();
@@ -231,11 +366,10 @@ export default function HomeClient() {
 
   async function loadPosts() {
     try {
-      const data = await queryClient.fetchQuery({
-        queryKey: ['posts'],
-        queryFn: listPosts,
-      });
-      setPosts(data);
+      const result = await postsQuery.refetch();
+      if (result.data) {
+        setPosts(result.data.pages.flatMap((page) => page.posts));
+      }
     } catch {
       showToast('Could not refresh posts.', 'error');
     }
@@ -247,73 +381,109 @@ export default function HomeClient() {
 
   function clearComposer() {
     setDraft('');
+    revokePreviewUrl(mediaPreview);
     setMediaPreview(null);
+    setMediaFile(null);
     setMediaKind(null);
     setMode('TEXT');
     setVisibility('EVERYONE');
   }
 
+  function revokePreviewUrl(value: string | null) {
+    if (value?.startsWith('blob:')) {
+      URL.revokeObjectURL(value);
+    }
+  }
+
+  function createPreviewUrl(file: File | Blob) {
+    return URL.createObjectURL(file);
+  }
+
+  function isFileTooLarge(file: File | Blob) {
+    return file.size > 50 * 1024 * 1024;
+  }
+
   function handleFile(file: File | undefined) {
     if (!file) return;
+    if (isFileTooLarge(file)) {
+      showToast('Media file is too large. Max size is 50MB.', 'error');
+      return;
+    }
 
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      setMediaPreview(String(reader.result));
-      setMediaKind(file.type.startsWith('video') ? 'VIDEO' : 'IMAGE');
-      setMode('MEDIA');
-      showToast('Media ready to post.', 'success');
-    };
-
-    reader.readAsDataURL(file);
+    revokePreviewUrl(mediaPreview);
+    const previewUrl = createPreviewUrl(file);
+    setMediaPreview(previewUrl);
+    setMediaFile(file);
+    setMediaKind(file.type.startsWith('video') ? 'VIDEO' : 'IMAGE');
+    setMode('MEDIA');
+    showToast('Media ready to post.', 'success');
   }
 
   function handleEditFile(file: File | undefined) {
     if (!file) return;
+    if (isFileTooLarge(file)) {
+      showToast('Replacement media is too large. Max size is 50MB.', 'error');
+      return;
+    }
 
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      setEditMediaPreview(String(reader.result));
-      setEditMediaKind(file.type.startsWith('video') ? 'VIDEO' : 'IMAGE');
-      showToast('Replacement media ready.', 'success');
-    };
-
-    reader.readAsDataURL(file);
+    revokePreviewUrl(editMediaPreview);
+    const previewUrl = createPreviewUrl(file);
+    setEditMediaPreview(previewUrl);
+    setEditMediaFile(file);
+    setEditMediaKind(file.type.startsWith('video') ? 'VIDEO' : 'IMAGE');
+    showToast('Replacement media ready.', 'success');
   }
 
-  function handleProfilePhoto(file: File | undefined) {
+  async function handleProfilePhoto(file: File | undefined) {
     if (!file) return;
+    if (isFileTooLarge(file)) {
+      showToast('Profile photo is too large. Max size is 50MB.', 'error');
+      return;
+    }
 
-    const reader = new FileReader();
+    revokePreviewUrl(profilePreview);
+    const previewUrl = createPreviewUrl(file);
+    setProfilePreview(previewUrl);
 
-    reader.onload = () => {
-      const image = String(reader.result);
-      const expires = Date.now() + 24 * 60 * 60 * 1000;
-
-      localStorage.setItem('evry_profile_photo', image);
-      localStorage.setItem('evry_profile_photo_expires', String(expires));
-      setProfilePreview(image);
-      showToast('Profile photo will stay live for 24 hours.', 'success');
-    };
-
-    reader.readAsDataURL(file);
+    try {
+      const upload = await uploadMediaAsset({ file, type: 'IMAGE' });
+      await updateCurrentProfile({ avatarUrl: upload.url });
+      setProfilePreview(upload.url);
+      showToast('Profile photo saved.', 'success');
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'Could not upload profile photo. Please try again.',
+        'error'
+      );
+    }
   }
 
-  function handleCoverPhoto(file: File | undefined) {
+  async function handleCoverPhoto(file: File | undefined) {
     if (!file) return;
+    if (isFileTooLarge(file)) {
+      showToast('Cover photo is too large. Max size is 50MB.', 'error');
+      return;
+    }
 
-    const reader = new FileReader();
+    revokePreviewUrl(coverPreview);
+    const previewUrl = createPreviewUrl(file);
+    setCoverPreview(previewUrl);
 
-    reader.onload = () => {
-      const image = String(reader.result);
-
-      localStorage.setItem('evry_cover_photo', image);
-      setCoverPreview(image);
-      showToast('Cover photo updated.', 'success');
-    };
-
-    reader.readAsDataURL(file);
+    try {
+      const upload = await uploadMediaAsset({ file, type: 'IMAGE' });
+      await updateCurrentProfile({ coverUrl: upload.url });
+      setCoverPreview(upload.url);
+      showToast('Cover photo saved.', 'success');
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'Could not upload cover photo. Please try again.',
+        'error'
+      );
+    }
   }
 
   function attachCameraStream(stream: MediaStream) {
@@ -391,11 +561,23 @@ export default function HomeClient() {
     if (!context) return;
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    setMediaPreview(canvas.toDataURL('image/jpeg', 0.92));
-    setMediaKind('IMAGE');
-    setMode('MEDIA');
-    showToast('Photo captured.', 'success');
-    closeCamera();
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+
+      if (isFileTooLarge(blob)) {
+        showToast('Captured photo is too large. Try again with a smaller frame.', 'error');
+        return;
+      }
+
+      revokePreviewUrl(mediaPreview);
+      const previewUrl = createPreviewUrl(blob);
+      setMediaPreview(previewUrl);
+      setMediaFile(blob);
+      setMediaKind('IMAGE');
+      setMode('MEDIA');
+      showToast('Photo captured.', 'success');
+      closeCamera();
+    }, 'image/jpeg', 0.92);
   }
 
   function startCameraVideoRecording() {
@@ -421,17 +603,20 @@ export default function HomeClient() {
       }
 
       const videoBlob = new Blob(cameraChunksRef.current, { type: 'video/webm' });
-      const reader = new FileReader();
 
-      reader.onload = () => {
-        setMediaPreview(String(reader.result));
-        setMediaKind('VIDEO');
-        setMode('MEDIA');
-        showToast('Video captured.', 'success');
-        closeCamera();
-      };
+      if (isFileTooLarge(videoBlob)) {
+        showToast('Captured video is too large. Try a shorter clip.', 'error');
+        return;
+      }
 
-      reader.readAsDataURL(videoBlob);
+      revokePreviewUrl(mediaPreview);
+      const previewUrl = createPreviewUrl(videoBlob);
+      setMediaPreview(previewUrl);
+      setMediaFile(videoBlob);
+      setMediaKind('VIDEO');
+      setMode('MEDIA');
+      showToast('Video captured.', 'success');
+      closeCamera();
     };
 
     setRecordingSeconds(0);
@@ -458,15 +643,19 @@ export default function HomeClient() {
 
     recorder.onstop = () => {
       const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-      const reader = new FileReader();
 
-      reader.onload = () => {
-        setMediaPreview(String(reader.result));
-        setMediaKind('VOICE');
-        setMode('VOICE');
-      };
+      if (isFileTooLarge(audioBlob)) {
+        showToast('Recorded audio is too large. Try again with a shorter clip.', 'error');
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
-      reader.readAsDataURL(audioBlob);
+      revokePreviewUrl(mediaPreview);
+      const previewUrl = createPreviewUrl(audioBlob);
+      setMediaPreview(previewUrl);
+      setMediaFile(audioBlob);
+      setMediaKind('VOICE');
+      setMode('VOICE');
       stream.getTracks().forEach((track) => track.stop());
     };
 
@@ -494,14 +683,18 @@ export default function HomeClient() {
 
     recorder.onstop = () => {
       const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-      const reader = new FileReader();
 
-      reader.onload = () => {
-        setEditMediaPreview(String(reader.result));
-        setEditMediaKind('VOICE');
-      };
+      if (isFileTooLarge(audioBlob)) {
+        showToast('Recorded audio is too large. Try again with a shorter clip.', 'error');
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
-      reader.readAsDataURL(audioBlob);
+      revokePreviewUrl(editMediaPreview);
+      const previewUrl = createPreviewUrl(audioBlob);
+      setEditMediaPreview(previewUrl);
+      setEditMediaFile(audioBlob);
+      setEditMediaKind('VOICE');
       stream.getTracks().forEach((track) => track.stop());
     };
 
@@ -517,22 +710,25 @@ export default function HomeClient() {
   }
 
   async function resolveMediaUrl(
+    file: File | Blob | null,
     value: string | null,
     type: string
   ): Promise<string | null> {
-    if (!value?.startsWith('data:')) return value;
-
-    try {
+    if (file) {
       const upload = await uploadMediaAsset({
-        dataUrl: value,
+        file,
         type: type === 'VIDEO' ? 'VIDEO' : type === 'VOICE' ? 'VOICE' : 'IMAGE',
       });
 
       return upload.url;
-    } catch {
-      showToast('Cloudinary upload is not configured yet; keeping local media for now.', 'info');
-      return value;
     }
+
+    if (!value) return null;
+    if (value.startsWith('blob:') || value.startsWith('data:')) {
+      throw new Error('Local media must be uploaded before saving.');
+    }
+
+    return value;
   }
 
   async function publishPost() {
@@ -542,6 +738,7 @@ export default function HomeClient() {
     }
 
     setLoading(true);
+    setUploadingMedia(true);
 
     const finalType =
       mode === 'VOICE'
@@ -551,9 +748,9 @@ export default function HomeClient() {
         : mode === 'MEDIA'
         ? 'IMAGE'
         : mode;
-    const finalMediaUrl = await resolveMediaUrl(mediaPreview, finalType);
 
     try {
+      const finalMediaUrl = await resolveMediaUrl(mediaFile, mediaPreview, finalType);
       const createdPost = await createPost({
         content: draft,
         imageUrl: finalMediaUrl,
@@ -561,17 +758,18 @@ export default function HomeClient() {
         visibility,
       });
       setPosts((current) => [createdPost, ...current]);
-      queryClient.setQueryData<Post[]>(['posts'], (current = []) => [
-        createdPost,
-        ...current,
-      ]);
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
       clearComposer();
       showToast('Pulse published.', 'success');
-    } catch {
-      showToast('Could not publish this pulse.', 'error');
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Could not publish this pulse.',
+        'error'
+      );
+    } finally {
+      setUploadingMedia(false);
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   async function archivePost(postId: string) {
@@ -599,9 +797,7 @@ export default function HomeClient() {
       await deletePostRequest(postId);
       setDeleteTarget(null);
       showToast('Pulse deleted.', 'success');
-      queryClient.setQueryData<Post[]>(['posts'], (current = []) =>
-        current.filter((post) => post.id !== postId)
-      );
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
     } catch {
       setPosts(previousPosts);
       showToast('Could not delete this pulse.', 'error');
@@ -612,6 +808,7 @@ export default function HomeClient() {
     setEditingPostId(post.id);
     setEditDraft(post.content || '');
     setEditMediaPreview(post.imageUrl || null);
+    setEditMediaFile(null);
     setEditMediaKind(
       post.type === 'VOICE'
         ? 'VOICE'
@@ -624,16 +821,20 @@ export default function HomeClient() {
   }
 
   function cancelEdit() {
+    revokePreviewUrl(editMediaPreview);
     setEditingPostId(null);
+    setEditDraft('');
     setEditMediaPreview(null);
+    setEditMediaFile(null);
     setEditMediaKind(null);
   }
 
   async function saveEdit(postId: string) {
     const nextType = editMediaKind || 'TEXT';
-    const finalMediaUrl = await resolveMediaUrl(editMediaPreview, nextType);
+    setUploadingMedia(true);
 
     try {
+      const finalMediaUrl = await resolveMediaUrl(editMediaFile, editMediaPreview, nextType);
       const updatedPost = await editPost({
         postId,
         content: editDraft,
@@ -643,9 +844,7 @@ export default function HomeClient() {
       setPosts((current) =>
         current.map((post) => (post.id === postId ? updatedPost : post))
       );
-      queryClient.setQueryData<Post[]>(['posts'], (current = []) =>
-        current.map((post) => (post.id === postId ? updatedPost : post))
-      );
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
       setEditingPostId(null);
       setEditDraft('');
       setEditMediaPreview(null);
@@ -653,6 +852,8 @@ export default function HomeClient() {
       showToast('Pulse updated.', 'success');
     } catch {
       showToast('Could not update this pulse.', 'error');
+    } finally {
+      setUploadingMedia(false);
     }
   }
 
@@ -692,24 +893,46 @@ export default function HomeClient() {
   }
 
   async function reactToPost(postId: string, action: 'LIKE' | 'DISLIKE') {
+    const previousPosts = posts;
     setPosts((current) =>
       current.map((post) => {
         if (post.id !== postId) return post;
 
+        const reactions = post.reactions || [];
+        const dislikesData = post.dislikesData || [];
+        const hasLiked = reactions.some((reaction) => reaction.clerkUserId === user?.id);
+        const hasDisliked = dislikesData.some((reaction) => reaction.clerkUserId === user?.id);
+
         if (action === 'LIKE') {
-          return { ...post, likes: post.likes + 1 };
+          return {
+            ...post,
+            likes: post.likes + (hasLiked ? -1 : 1),
+            dislikes: hasDisliked ? Math.max((post.dislikes || 0) - 1, 0) : post.dislikes || 0,
+            reactions: hasLiked
+              ? reactions.filter((reaction) => reaction.clerkUserId !== user?.id)
+              : [...reactions, { clerkUserId: user?.id || 'optimistic' }],
+            dislikesData: dislikesData.filter((reaction) => reaction.clerkUserId !== user?.id),
+          };
         }
 
-        return { ...post, dislikes: (post.dislikes || 0) + 1 };
+        return {
+          ...post,
+          likes: hasLiked ? Math.max(post.likes - 1, 0) : post.likes,
+          dislikes: (post.dislikes || 0) + (hasDisliked ? -1 : 1),
+          reactions: reactions.filter((reaction) => reaction.clerkUserId !== user?.id),
+          dislikesData: hasDisliked
+            ? dislikesData.filter((reaction) => reaction.clerkUserId !== user?.id)
+            : [...dislikesData, { clerkUserId: user?.id || 'optimistic' }],
+        };
       })
     );
 
     try {
       await reactToPostRequest(postId, action);
-      await loadPosts();
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
     } catch {
+      setPosts(previousPosts);
       showToast('Reaction did not save.', 'error');
-      await loadPosts();
     }
   }
 
@@ -723,6 +946,57 @@ export default function HomeClient() {
       return;
     }
 
+    const previousPosts = posts;
+    const optimisticComment: CommentItem = {
+      id: `optimistic-${crypto.randomUUID()}`,
+      postId,
+      parentId: parentId || null,
+      clerkUserId: user?.id || 'optimistic',
+      userName: displayName,
+      type: voiceUrl ? 'VOICE' : 'TEXT',
+      content,
+      voiceUrl,
+      createdAt: new Date().toISOString(),
+      replies: [],
+    };
+
+    setPosts((current) =>
+      current.map((post) => {
+        if (post.id !== postId) return post;
+
+        if (parentId) {
+          return {
+            ...post,
+            comments: post.comments + 1,
+            voiceComments: voiceUrl ? post.voiceComments + 1 : post.voiceComments,
+            commentsData: (post.commentsData || []).map((comment) =>
+              comment.id === parentId
+                ? {
+                    ...comment,
+                    replies: [...(comment.replies || []), optimisticComment],
+                  }
+                : comment
+            ),
+          };
+        }
+
+        return {
+          ...post,
+          comments: post.comments + 1,
+          voiceComments: voiceUrl ? post.voiceComments + 1 : post.voiceComments,
+          commentsData: [...(post.commentsData || []), optimisticComment],
+        };
+      })
+    );
+
+    setCommentDrafts((current) => ({ ...current, [key]: '' }));
+    setCommentVoiceDrafts((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    setOpenCommentsPostId(postId);
+
     try {
       await addCommentRequest({
         postId,
@@ -732,15 +1006,9 @@ export default function HomeClient() {
         type: voiceUrl ? 'VOICE' : 'TEXT',
       });
       showToast(parentId ? 'Reply posted.' : 'Comment posted.', 'success');
-      setCommentDrafts((current) => ({ ...current, [key]: '' }));
-      setCommentVoiceDrafts((current) => {
-        const next = { ...current };
-        delete next[key];
-        return next;
-      });
-      await loadPosts();
-      setOpenCommentsPostId(postId);
+      await queryClient.invalidateQueries({ queryKey: ['posts'] });
     } catch {
+      setPosts(previousPosts);
       showToast('Could not post comment.', 'error');
     }
   }
@@ -855,57 +1123,69 @@ export default function HomeClient() {
     }
   }
 
-  function addFriend(friend: Friend) {
-    const exists = friends.some((item) => item.username === friend.username);
-    if (exists) return;
-
-    const nextFriends = [...friends, friend];
-    setFriends(nextFriends);
-    saveFriends(nextFriends);
-    showToast(`${friend.name} added to friends.`, 'success');
-  }
-
-  function createFriend() {
-    const name = friendNameDraft.trim();
+  async function createFriend() {
     const username = friendUsernameDraft.trim().replace(/^@/, '').toLowerCase();
 
-    if (!name || !username) {
-      showToast('Add a friend name and username.', 'error');
+    if (!username) {
+      showToast('Search or enter a real username to follow.', 'error');
       return;
     }
 
-    addFriend({
-      name,
-      username,
-      status: 'Friend',
-      avatar: name[0]?.toUpperCase() || 'F',
-    });
-    setFriendNameDraft('');
-    setFriendUsernameDraft('');
+    try {
+      await updateFollow(username, 'FOLLOW');
+      setFriendNameDraft('');
+      setFriendUsernameDraft('');
+      await queryClient.invalidateQueries({ queryKey: ['following'] });
+      showToast(`@${username} followed.`, 'success');
+    } catch {
+      showToast('Could not follow that user yet.', 'error');
+    }
+  }
+
+  async function followUser(friend: Friend) {
+    try {
+      await updateFollow(friend.username, 'FOLLOW');
+      setFriendNameDraft('');
+      setFriendUsernameDraft('');
+      await queryClient.invalidateQueries({ queryKey: ['following'] });
+      showToast(`@${friend.username} followed.`, 'success');
+    } catch {
+      showToast('Could not follow that user yet.', 'error');
+    }
   }
 
   function sendMessage() {
     if (!activeChat || !chatDraft.trim()) return;
 
-    const nextMessages = [
-      ...chatMessages,
+    const messageText = chatDraft.trim();
+    const chatUsername = activeChat.username;
+
+    setChatDraft('');
+    setChatMessages((current) => [
+      ...current,
       {
         id: crypto.randomUUID(),
-        friendUsername: activeChat.username,
-        text: chatDraft.trim(),
+        friendUsername: chatUsername,
+        text: messageText,
         mine: true,
         createdAt: new Date().toISOString(),
       },
-    ];
+    ]);
 
-    setChatMessages(nextMessages);
-    saveMessages(nextMessages);
-    setChatDraft('');
-    showToast('Message sent.', 'success');
+    sendMessageToUser(chatUsername, messageText)
+      .then(() => {
+        queryClient.invalidateQueries({
+          queryKey: ['conversation', chatUsername],
+        });
+        showToast('Message sent.', 'success');
+      })
+      .catch(() => {
+        showToast('Could not send message.', 'error');
+      });
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f7fb] text-black transition-colors duration-500 dark:bg-[#050713] dark:text-white">
+    <main className={evryTheme.app}>
       <input
         ref={profileInputRef}
         type="file"
@@ -921,330 +1201,281 @@ export default function HomeClient() {
         onChange={(e) => handleCoverPhoto(e.target.files?.[0])}
       />
 
-      <div className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.16),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.13),transparent_32%),linear-gradient(135deg,#f7f7fb_0%,#ffffff_45%,#f1f5f9_100%)] dark:bg-[radial-gradient(circle_at_20%_10%,rgba(217,70,239,0.18),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(37,99,235,0.16),transparent_32%),linear-gradient(135deg,#050713_0%,#050713_45%,#070b18_100%)]" />
+      <div className={evryTheme.ambient} />
 
-      <section className="grid min-h-screen w-full xl:grid-cols-[255px_minmax(0,1fr)_390px]">
-        <Sidebar
-          mobileTab={mobileTab}
-          profilePreview={profilePreview}
-          displayName={displayName}
-          onChangeTab={setMobileTab}
-          onProfilePhotoClick={() => profileInputRef.current?.click()}
-          onSignOut={() => signOut({ redirectUrl: '/' })}
-        />
+      <Topbar
+        searchQuery={searchQuery}
+        profilePreview={profilePreview}
+        displayName={displayName}
+        unreadCount={unreadCount}
+        onSearchQueryChange={setSearchQuery}
+        onCreateClick={() => {
+          setMobileTab('CREATE');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onProfilePhotoClick={() => profileInputRef.current?.click()}
+      />
 
-        <section className="min-w-0 px-4 py-6 md:px-8">
-          <div className="mx-auto w-full max-w-[980px]">
-            <div className="sticky top-0 z-30 -mx-4 mb-5 border-b border-black/10 bg-[#f7f7fb]/90 px-4 py-3 backdrop-blur-2xl dark:border-white/10 dark:bg-[#050713]/90 md:-mx-8 md:px-8">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.35em] text-fuchsia-500">
-                    EVRY Feed
-                  </p>
-                  <h2 className="text-2xl font-black">Ranked pulses</h2>
-                </div>
-
-                <input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search people, posts, hashtags..."
-                  className="w-full rounded-full border border-black/10 bg-white/80 px-5 py-3 text-sm font-semibold outline-none backdrop-blur-xl placeholder:text-black/35 dark:border-white/10 dark:bg-[#0b1020]/85 dark:placeholder:text-white/35 md:max-w-sm"
-                />
-              </div>
-            </div>
-
-            {mobileTab === 'PROFILE' && (
-              <div className="space-y-6">
-                <section className="overflow-hidden rounded-[24px] border border-black/10 bg-white/80 shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/90">
-                  <button
-                    onClick={() => coverInputRef.current?.click()}
-                    className="relative block h-56 w-full overflow-hidden bg-gradient-to-br from-fuchsia-500 via-blue-500 to-black text-left"
-                  >
-                    {coverPreview ? (
-                      <img src={coverPreview} alt="Cover" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-sm font-black uppercase tracking-[0.35em] text-white/80">
-                        Add cover photo
-                      </div>
-                    )}
-                  </button>
-
-                  <div className="p-6">
-                    <div className="-mt-16 flex flex-wrap items-end gap-4">
-                      <Avatar
-                        profilePreview={profilePreview}
-                        onClick={() => profileInputRef.current?.click()}
-                        size="lg"
-                      />
-                      <div className="pb-2">
-                        <h2 className="text-3xl font-black">{displayName}</h2>
-                        <p className="text-sm text-black/50 dark:text-white/50">
-                          @{user?.username || 'evry'} · posts expire after 24 hours
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                      <button
-                        onClick={() => profileInputRef.current?.click()}
-                        className="rounded-[18px] border border-black/10 px-4 py-3 text-sm font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-                      >
-                        Change profile photo
-                      </button>
-                      <button
-                        onClick={() => coverInputRef.current?.click()}
-                        className="rounded-[18px] border border-black/10 px-4 py-3 text-sm font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-                      >
-                        Change cover
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMobileTab('CREATE');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="rounded-[18px] bg-fuchsia-500 px-4 py-3 text-sm font-black text-white"
-                      >
-                        Create pulse
-                      </button>
-                    </div>
-                  </div>
-                </section>
-
-                <section className="rounded-[24px] border border-black/10 bg-white/80 p-6 shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/90">
-                  <h3 className="text-2xl font-black">Friends</h3>
-                  {friends.length === 0 ? (
-                    <p className="mt-3 text-sm text-black/50 dark:text-white/50">
-                      Add friends to show them on your profile.
-                    </p>
-                  ) : (
-                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                      {friends.map((friend) => (
-                        <div key={friend.username} className="flex items-center gap-3 rounded-[18px] bg-black/[0.03] p-3 dark:bg-white/[0.04]">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
-                            {friend.avatar}
-                          </div>
-                          <div>
-                            <p className="font-black">{friend.name}</p>
-                            <p className="text-xs text-black/45 dark:text-white/45">
-                              @{friend.username}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                <section className="rounded-[24px] border border-black/10 bg-white/80 p-6 shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/90">
-                  <h3 className="text-2xl font-black">Your 24 hour posts</h3>
-                  {profilePosts.length === 0 ? (
-                    <p className="mt-3 text-sm text-black/50 dark:text-white/50">
-                      You have no active profile posts yet.
-                    </p>
-                  ) : (
-                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                      {profilePosts.map((post) => (
-                        <article key={post.id} className="overflow-hidden rounded-[18px] bg-black/[0.03] dark:bg-white/[0.04]">
-                          {post.imageUrl && (
-                            post.type === 'VIDEO' || post.imageUrl.startsWith('data:video') ? (
-                              <video src={post.imageUrl} controls className="h-48 w-full object-cover" />
-                            ) : post.type === 'VOICE' ? (
-                              <div className="p-4">
-                                <audio src={post.imageUrl} controls className="w-full" />
-                              </div>
-                            ) : (
-                              <img src={post.imageUrl} alt="Profile post" className="h-48 w-full object-cover" />
-                            )
-                          )}
-                          <div className="p-4">
-                            <p className="whitespace-pre-wrap text-sm font-semibold">{post.content}</p>
-                            <p className="mt-3 text-xs font-black text-fuchsia-500">
-                              {getTimeLeft(post.expiresAt, post.archived)}
-                            </p>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-            )}
-
-            {mobileTab === 'MESSAGES' && (
-              <ChatPanel
-                variant="full"
-                friends={friends}
-                activeChat={activeChat}
-                chatMessages={chatMessages}
-                chatDraft={chatDraft}
-                onActiveChatChange={setActiveChat}
-                onChatDraftChange={setChatDraft}
-                onSendMessage={sendMessage}
-              />
-            )}
-
-            {mobileTab === 'FRIENDS' && (
-              <section className="rounded-[24px] border border-black/10 bg-white/80 p-6 shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/90">
-                <h2 className="text-3xl font-black">Friends</h2>
-                <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-                  <input
-                    value={friendNameDraft}
-                    onChange={(e) => setFriendNameDraft(e.target.value)}
-                    placeholder="Friend name"
-                    className="rounded-full border border-black/10 bg-white px-4 py-3 text-sm outline-none dark:border-white/10 dark:bg-[#070914]"
-                  />
-                  <input
-                    value={friendUsernameDraft}
-                    onChange={(e) => setFriendUsernameDraft(e.target.value)}
-                    placeholder="@username"
-                    className="rounded-full border border-black/10 bg-white px-4 py-3 text-sm outline-none dark:border-white/10 dark:bg-[#070914]"
-                  />
-                  <button
-                    onClick={createFriend}
-                    className="rounded-full bg-fuchsia-500 px-5 py-3 text-sm font-black text-white"
-                  >
-                    Add friend
-                  </button>
-                </div>
-
-                <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                  {friends.length === 0 ? (
-                    <p className="text-sm text-black/50 dark:text-white/50">
-                      No friends yet.
-                    </p>
-                  ) : (
-                    friends.map((friend) => (
-                      <div key={friend.username} className="flex items-center gap-3 rounded-[18px] bg-black/[0.03] p-4 dark:bg-white/[0.04]">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
-                          {friend.avatar}
-                        </div>
-                        <div>
-                          <p className="font-black">{friend.name}</p>
-                          <p className="text-sm text-black/45 dark:text-white/45">@{friend.username}</p>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
-            )}
-
-            {(mobileTab === 'HOME' || mobileTab === 'CREATE') && (
-              <>
-            <Composer
-              draft={draft}
-              mode={mode}
-              visibility={visibility}
-              mediaPreview={mediaPreview}
-              mediaKind={mediaKind}
-              loading={loading}
-              isRecordingPost={isRecordingPost}
-              recordingSeconds={recordingSeconds}
-              fileInputRef={fileInputRef}
-              editFileInputRef={editFileInputRef}
-              onDraftChange={setDraft}
-              onModeChange={chooseMode}
-              onVisibilityChange={setVisibility}
-              onFileChange={handleFile}
-              onEditFileChange={handleEditFile}
-              onOpenCamera={() => openCamera()}
-              onStartVoice={startVoiceRecordingForPost}
-              onStopVoice={stopVoiceRecordingForPost}
-              onClear={clearComposer}
-              onClearMedia={() => {
-                setMediaPreview(null);
-                setMediaKind(null);
-                setMode('TEXT');
-              }}
-              onPublish={publishPost}
+      {isMobileLayout === false && (
+        <DesktopShell
+          sidebar={
+            <Sidebar
+            mobileTab={mobileTab}
+            profilePreview={profilePreview}
+            displayName={displayName}
+            unreadCount={unreadCount}
+            onChangeTab={setMobileTab}
+            onProfilePhotoClick={() => profileInputRef.current?.click()}
+            onSignOut={() => signOut({ redirectUrl: '/' })}
             />
-
-            {postsLoading ? (
-              <FeedSkeleton />
-            ) : rankedPosts.length === 0 ? (
-              <div className="rounded-[24px] border border-black/10 bg-white/80 p-8 text-center shadow-2xl dark:border-white/8 dark:bg-[#0b1020]/85">
-                <p className="text-lg font-black">No pulses found</p>
-                <p className="mt-2 text-sm text-black/50 dark:text-white/50">
-                  Try a different search or publish the first pulse.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                {rankedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    currentUserId={user?.id}
-                    profilePreview={profilePreview}
-                    editingPostId={editingPostId}
-                    editDraft={editDraft}
-                    editMediaPreview={editMediaPreview}
-                    editMediaKind={editMediaKind}
-                    isRecordingEdit={isRecordingEdit}
-                    recordingSeconds={recordingSeconds}
-                    openCommentsPostId={openCommentsPostId}
-                    commentDrafts={commentDrafts}
-                    commentVoiceDrafts={commentVoiceDrafts}
-                    recordingCommentKey={recordingCommentKey}
-                    editingCommentId={editingCommentId}
-                    editCommentDraft={editCommentDraft}
-                    editCommentVoiceUrl={editCommentVoiceUrl}
-                    getTimeLeft={getTimeLeft}
-                    onProfilePhotoClick={() => profileInputRef.current?.click()}
-                    onEditMediaClick={() => editFileInputRef.current?.click()}
-                    onEditDraftChange={setEditDraft}
-                    onEditMediaPreviewChange={setEditMediaPreview}
-                    onEditMediaKindChange={setEditMediaKind}
-                    onStartVoiceRecordingForEdit={startVoiceRecordingForEdit}
-                    onStopVoiceRecordingForEdit={stopVoiceRecordingForEdit}
-                    onSaveEdit={saveEdit}
-                    onCancelEdit={cancelEdit}
-                    onReactToPost={reactToPost}
-                    onOpenCommentsPostIdChange={setOpenCommentsPostId}
-                    onStartVoiceComment={startVoiceComment}
-                    onStartEdit={startEdit}
-                    onArchivePost={archivePost}
-                    onDeleteTargetChange={setDeleteTarget}
-                    onReshare={resharePost}
-                    onCommentDraftsChange={setCommentDrafts}
-                    onEditCommentDraftChange={setEditCommentDraft}
-                    onAddComment={addComment}
-                    onStopVoiceComment={stopVoiceComment}
-                    onCancelVoiceComment={cancelVoiceComment}
-                    onRemoveVoiceDraft={removeVoiceDraft}
-                    onStartCommentEdit={startCommentEdit}
-                    onSaveCommentEdit={saveCommentEdit}
-                    onCancelCommentEdit={cancelCommentEdit}
-                    onDeleteComment={deleteComment}
-                  />
-                ))}
-              </div>
-            )}
-              </>
-            )}
-          </div>
-        </section>
-
-        <RightRail
-          storyUsers={storyUsers}
-          storiesRef={storiesRef}
-          trendingTerms={trendingTerms}
-          friends={friends}
-          friendNameDraft={friendNameDraft}
-          friendUsernameDraft={friendUsernameDraft}
-          activeChat={activeChat}
-          chatMessages={chatMessages}
-          chatDraft={chatDraft}
-          onScrollStories={scrollStories}
-          onSearchChange={setSearchQuery}
-          onFriendNameDraftChange={setFriendNameDraft}
-          onFriendUsernameDraftChange={setFriendUsernameDraft}
-          onCreateFriend={createFriend}
-          onActiveChatChange={setActiveChat}
-          onChatDraftChange={setChatDraft}
-          onSendMessage={sendMessage}
+          }
+          feed={
+            <Feed
+            mobileTab={mobileTab}
+            accountResults={accountSearchQuery.data || []}
+            accountSearchActive={accountSearchTerm.length > 1}
+            accountSearchLoading={accountSearchQuery.isLoading}
+            userId={user?.id}
+            username={user?.username}
+            displayName={displayName}
+            profilePreview={profilePreview}
+            coverPreview={coverPreview}
+            storyUsers={storyUsers}
+            storiesRef={storiesRef}
+            friends={friends}
+            userResults={userSearchTerm.length > 1 ? userSearchQuery.data || [] : discoverUsersQuery.data || []}
+            friendNameDraft={friendNameDraft}
+            friendUsernameDraft={friendUsernameDraft}
+            activeChat={activeChat}
+            chatMessages={chatMessages}
+            chatDraft={chatDraft}
+            profilePosts={profilePosts}
+            postsLoading={postsLoading}
+            postsError={postsQuery.isError}
+            rankedPosts={rankedPosts}
+            draft={draft}
+            mode={mode}
+            visibility={visibility}
+            mediaPreview={mediaPreview}
+            mediaKind={mediaKind}
+            loading={loading}
+            uploadingMedia={uploadingMedia}
+            isRecordingPost={isRecordingPost}
+            recordingSeconds={recordingSeconds}
+            fileInputRef={fileInputRef}
+            editFileInputRef={editFileInputRef}
+            editingPostId={editingPostId}
+            editDraft={editDraft}
+            editMediaPreview={editMediaPreview}
+            editMediaKind={editMediaKind}
+            isRecordingEdit={isRecordingEdit}
+            openCommentsPostId={openCommentsPostId}
+            commentDrafts={commentDrafts}
+            commentVoiceDrafts={commentVoiceDrafts}
+            recordingCommentKey={recordingCommentKey}
+            editingCommentId={editingCommentId}
+            editCommentDraft={editCommentDraft}
+            editCommentVoiceUrl={editCommentVoiceUrl}
+            getTimeLeft={getTimeLeft}
+            feedView={feedView}
+            isFetchingMore={isFetchingMore}
+            hasMorePosts={hasMorePosts}
+            onFeedViewChange={setFeedView}
+            onMobileTabChange={setMobileTab}
+            onProfilePhotoClick={() => profileInputRef.current?.click()}
+            onCoverPhotoClick={() => coverInputRef.current?.click()}
+            onScrollStories={scrollStories}
+            loadMoreRef={loadMoreRef}
+            onFriendNameDraftChange={setFriendNameDraft}
+            onFriendUsernameDraftChange={setFriendUsernameDraft}
+            onCreateFriend={createFriend}
+            onFollowUser={followUser}
+            onActiveChatChange={setActiveChat}
+            onChatDraftChange={setChatDraft}
+            onSendMessage={sendMessage}
+            onDraftChange={setDraft}
+            onModeChange={chooseMode}
+            onVisibilityChange={setVisibility}
+            onFileChange={handleFile}
+            onEditFileChange={handleEditFile}
+            onOpenCamera={() => openCamera()}
+            onStartVoice={startVoiceRecordingForPost}
+            onStopVoice={stopVoiceRecordingForPost}
+            onClearComposer={clearComposer}
+            onClearMedia={() => {
+              revokePreviewUrl(mediaPreview);
+              setMediaPreview(null);
+              setMediaFile(null);
+              setMediaKind(null);
+              setMode('TEXT');
+            }}
+            onPublish={publishPost}
+            onEditMediaClick={() => editFileInputRef.current?.click()}
+            onEditDraftChange={setEditDraft}
+            onEditMediaPreviewChange={setEditMediaPreview}
+            onEditMediaKindChange={setEditMediaKind}
+            onStartVoiceRecordingForEdit={startVoiceRecordingForEdit}
+            onStopVoiceRecordingForEdit={stopVoiceRecordingForEdit}
+            onSaveEdit={saveEdit}
+            onCancelEdit={cancelEdit}
+            onReactToPost={reactToPost}
+            onOpenCommentsPostIdChange={setOpenCommentsPostId}
+            onStartVoiceComment={startVoiceComment}
+            onStartEdit={startEdit}
+            onArchivePost={archivePost}
+            onDeleteTargetChange={setDeleteTarget}
+            onReshare={resharePost}
+            onCommentDraftsChange={setCommentDrafts}
+            onEditCommentDraftChange={setEditCommentDraft}
+            onAddComment={addComment}
+            onStopVoiceComment={stopVoiceComment}
+            onCancelVoiceComment={cancelVoiceComment}
+            onRemoveVoiceDraft={removeVoiceDraft}
+            onStartCommentEdit={startCommentEdit}
+            onSaveCommentEdit={saveCommentEdit}
+            onCancelCommentEdit={cancelCommentEdit}
+            onDeleteComment={deleteComment}
+            />
+          }
+          rightRail={
+            <RightRail
+            trendingTerms={trendingTerms}
+            friends={friends}
+            userResults={userSearchTerm.length > 1 ? userSearchQuery.data || [] : discoverUsersQuery.data || []}
+            friendNameDraft={friendNameDraft}
+            friendUsernameDraft={friendUsernameDraft}
+            activeChat={activeChat}
+            chatMessages={chatMessages}
+            chatDraft={chatDraft}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            notificationsLoading={notificationsLoading}
+            onMarkNotificationsRead={markAllRead}
+            onSearchChange={setSearchQuery}
+            onFriendNameDraftChange={setFriendNameDraft}
+            onFriendUsernameDraftChange={setFriendUsernameDraft}
+            onCreateFriend={createFriend}
+            onFollowUser={followUser}
+            onActiveChatChange={setActiveChat}
+            onChatDraftChange={setChatDraft}
+            onSendMessage={sendMessage}
+            />
+          }
         />
-      </section>
+      )}
+
+      {isMobileLayout === true && (
+        <MobileShell
+          feed={
+            <Feed
+            mobileTab={mobileTab}
+            accountResults={accountSearchQuery.data || []}
+            accountSearchActive={accountSearchTerm.length > 1}
+            accountSearchLoading={accountSearchQuery.isLoading}
+            userId={user?.id}
+            username={user?.username}
+            displayName={displayName}
+            profilePreview={profilePreview}
+            coverPreview={coverPreview}
+            storyUsers={storyUsers}
+            storiesRef={storiesRef}
+            friends={friends}
+            userResults={userSearchTerm.length > 1 ? userSearchQuery.data || [] : discoverUsersQuery.data || []}
+            friendNameDraft={friendNameDraft}
+            friendUsernameDraft={friendUsernameDraft}
+            activeChat={activeChat}
+            chatMessages={chatMessages}
+            chatDraft={chatDraft}
+            profilePosts={profilePosts}
+            postsLoading={postsLoading}
+            postsError={postsQuery.isError}
+            rankedPosts={rankedPosts}
+            draft={draft}
+            mode={mode}
+            visibility={visibility}
+            mediaPreview={mediaPreview}
+            mediaKind={mediaKind}
+            loading={loading}
+            uploadingMedia={uploadingMedia}
+            isRecordingPost={isRecordingPost}
+            recordingSeconds={recordingSeconds}
+            fileInputRef={fileInputRef}
+            editFileInputRef={editFileInputRef}
+            editingPostId={editingPostId}
+            editDraft={editDraft}
+            editMediaPreview={editMediaPreview}
+            editMediaKind={editMediaKind}
+            isRecordingEdit={isRecordingEdit}
+            openCommentsPostId={openCommentsPostId}
+            commentDrafts={commentDrafts}
+            commentVoiceDrafts={commentVoiceDrafts}
+            recordingCommentKey={recordingCommentKey}
+            editingCommentId={editingCommentId}
+            editCommentDraft={editCommentDraft}
+            editCommentVoiceUrl={editCommentVoiceUrl}
+            getTimeLeft={getTimeLeft}
+            feedView={feedView}
+            isFetchingMore={isFetchingMore}
+            hasMorePosts={hasMorePosts}
+            onFeedViewChange={setFeedView}
+            onMobileTabChange={setMobileTab}
+            onProfilePhotoClick={() => profileInputRef.current?.click()}
+            onCoverPhotoClick={() => coverInputRef.current?.click()}
+            onScrollStories={scrollStories}
+            loadMoreRef={loadMoreRef}
+            onFriendNameDraftChange={setFriendNameDraft}
+            onFriendUsernameDraftChange={setFriendUsernameDraft}
+            onCreateFriend={createFriend}
+            onFollowUser={followUser}
+            onActiveChatChange={setActiveChat}
+            onChatDraftChange={setChatDraft}
+            onSendMessage={sendMessage}
+            onDraftChange={setDraft}
+            onModeChange={chooseMode}
+            onVisibilityChange={setVisibility}
+            onFileChange={handleFile}
+            onEditFileChange={handleEditFile}
+            onOpenCamera={() => openCamera()}
+            onStartVoice={startVoiceRecordingForPost}
+            onStopVoice={stopVoiceRecordingForPost}
+            onClearComposer={clearComposer}
+            onClearMedia={() => {
+              revokePreviewUrl(mediaPreview);
+              setMediaPreview(null);
+              setMediaFile(null);
+              setMediaKind(null);
+              setMode('TEXT');
+            }}
+            onPublish={publishPost}
+            onEditMediaClick={() => editFileInputRef.current?.click()}
+            onEditDraftChange={setEditDraft}
+            onEditMediaPreviewChange={setEditMediaPreview}
+            onEditMediaKindChange={setEditMediaKind}
+            onStartVoiceRecordingForEdit={startVoiceRecordingForEdit}
+            onStopVoiceRecordingForEdit={stopVoiceRecordingForEdit}
+            onSaveEdit={saveEdit}
+            onCancelEdit={cancelEdit}
+            onReactToPost={reactToPost}
+            onOpenCommentsPostIdChange={setOpenCommentsPostId}
+            onStartVoiceComment={startVoiceComment}
+            onStartEdit={startEdit}
+            onArchivePost={archivePost}
+            onDeleteTargetChange={setDeleteTarget}
+            onReshare={resharePost}
+            onCommentDraftsChange={setCommentDrafts}
+            onEditCommentDraftChange={setEditCommentDraft}
+            onAddComment={addComment}
+            onStopVoiceComment={stopVoiceComment}
+            onCancelVoiceComment={cancelVoiceComment}
+            onRemoveVoiceDraft={removeVoiceDraft}
+            onStartCommentEdit={startCommentEdit}
+            onSaveCommentEdit={saveCommentEdit}
+            onCancelCommentEdit={cancelCommentEdit}
+            onDeleteComment={deleteComment}
+            />
+          }
+        />
+      )}
 
       <div className="fixed right-4 top-4 z-[60] w-[min(360px,calc(100vw-2rem))] space-y-3">
         {toasts.map((toast) => (
@@ -1252,10 +1483,10 @@ export default function HomeClient() {
             key={toast.id}
             className={`rounded-[18px] border px-4 py-3 text-sm font-black shadow-2xl backdrop-blur-2xl ${
               toast.tone === 'success'
-                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
                 : toast.tone === 'error'
-                ? 'border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300'
-                : 'border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300'
+                ? 'border-red-500/30 bg-red-500/15 text-red-300'
+                : 'border-fuchsia-500/30 bg-fuchsia-500/15 text-fuchsia-300'
             }`}
           >
             {toast.text}
@@ -1268,16 +1499,16 @@ export default function HomeClient() {
           setMobileTab('CREATE');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-fuchsia-500 text-3xl font-black text-white shadow-[0_0_35px_rgba(217,70,239,0.45)] transition hover:-translate-y-1 xl:hidden"
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400 via-blue-500 to-fuchsia-500 text-3xl font-black text-white shadow-[0_0_35px_rgba(217,70,239,0.45)] transition hover:-translate-y-1 md:hidden"
       >
         +
       </button>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/90 px-3 py-2 backdrop-blur-2xl dark:border-white/10 dark:bg-[#070914]/95 xl:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-cyan-400/20 bg-[#050812]/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-[0_-18px_60px_rgb(0_0_0/0.16)] backdrop-blur-2xl md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {[
             ['HOME', '⌂', 'Home'],
-            ['FRIENDS', '◎', 'Friends'],
+            ['FRIENDS', '⌕', 'Explore'],
             ['CREATE', '+', 'Create'],
             ['MESSAGES', '☵', 'Messages'],
             ['PROFILE', 'E', 'Profile'],
@@ -1292,8 +1523,8 @@ export default function HomeClient() {
               }}
               className={`rounded-[16px] px-2 py-2 text-center transition ${
                 mobileTab === key
-                  ? 'bg-fuchsia-500 text-white'
-                  : 'text-black/55 dark:text-white/55'
+                  ? 'bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-white shadow-[0_0_22px_rgb(34_211_238/0.24)]'
+                  : 'text-[rgb(var(--evry-muted))]'
               }`}
             >
               <span className="block text-lg font-black">{icon}</span>
@@ -1317,7 +1548,7 @@ export default function HomeClient() {
         onTryAgain={() => openCamera()}
       />
 
-      <DeleteModal
+      <DeletePostModal
         post={deleteTarget}
         onCancel={() => setDeleteTarget(null)}
         onDelete={deletePost}

@@ -8,6 +8,8 @@ export function getPostScore(post: Post, now = Date.now()) {
   const engagement =
     post.likes * 3 +
     post.comments * 5 +
+    (post.shares || 0) * 8 +
+    (post.watchTime || 0) * 10 +
     post.voiceComments * 4 -
     (post.dislikes || 0) * 2;
 

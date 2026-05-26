@@ -19,6 +19,8 @@ export type Post = {
   dislikes: number;
   comments: number;
   voiceComments: number;
+  shares?: number;
+  watchTime?: number;
   archived: boolean;
   reactions?: Reaction[];
   dislikesData?: Reaction[];

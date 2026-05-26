@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { upsertCurrentUserProfile } from '@/lib/server/profile';
+import { upsertCurrentUser } from '@/lib/server/profile';
+import { checkRateLimit } from '@/lib/server/rate-limit';
 
 export async function GET(request: Request) {
   try {
@@ -13,37 +15,105 @@ export async function GET(request: Request) {
 
     const now = new Date();
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(Number(searchParams.get('limit') || 50), 100);
+    const limit = Math.min(Math.max(Number(searchParams.get('limit') || 12), 1), 50);
     const cursor = searchParams.get('cursor');
+    const feed = (searchParams.get('feed') || 'EVERYONE') as 'EVERYONE' | 'FOLLOWING';
+    const search = (searchParams.get('search') || '').trim();
+    const cursorDate = cursor ? new Date(cursor) : null;
+    const cursorIsDate = Boolean(cursorDate && !Number.isNaN(cursorDate.getTime()));
+
+    const baseConditions: Prisma.PostWhereInput[] = [
+      {
+        OR: [
+          {
+            archived: false,
+            expiresAt: {
+              gt: now,
+            },
+          },
+          {
+            clerkUserId: userId,
+            archived: true,
+          },
+        ],
+      },
+    ];
+
+    if (cursorIsDate && cursorDate) {
+      baseConditions.push({
+        createdAt: {
+          lt: cursorDate,
+        },
+      });
+    }
+
+    if (search) {
+      baseConditions.push({
+        OR: [
+          {
+            content: {
+              contains: search,
+              mode: 'insensitive',
+            },
+          },
+          {
+            authorName: {
+              contains: search,
+              mode: 'insensitive',
+            },
+          },
+          {
+            authorUsername: {
+              contains: search,
+              mode: 'insensitive',
+            },
+          },
+        ],
+      });
+    }
+
+    if (feed === 'FOLLOWING') {
+      const profile = await prisma.user.findUnique({
+        where: {
+          clerkUserId: userId,
+        },
+        select: {
+          following: {
+            select: {
+              following: {
+                select: {
+                  clerkUserId: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const followingClerkIds = [
+        userId,
+        ...(profile?.following.map((item) => item.following.clerkUserId) || []),
+      ];
+
+      baseConditions.push({
+        clerkUserId: {
+          in: followingClerkIds,
+        },
+      });
+    }
 
     const posts = await prisma.post.findMany({
       where: {
-        AND: [
-          {
-            OR: [
-              {
-                archived: false,
-                expiresAt: {
-                  gt: now,
-                },
-              },
-              {
-                clerkUserId: userId,
-                archived: true,
-              },
-            ],
-          },
-          ...(cursor
-            ? [
-                {
-                  createdAt: {
-                    lt: new Date(cursor),
-                  },
-                },
-              ]
-            : []),
-        ],
+        AND: baseConditions,
       },
+      ...(cursor && !cursorIsDate
+        ? {
+            cursor: {
+              id: cursor,
+            },
+            skip: 1,
+          }
+        : {}),
       include: {
         reactions: true,
         dislikesData: true,
@@ -60,13 +130,15 @@ export async function GET(request: Request) {
           },
         },
       },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: limit,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
     });
 
-    return NextResponse.json(posts);
+    const hasMore = posts.length > limit;
+    const pagePosts = hasMore ? posts.slice(0, limit) : posts;
+    const nextCursor = hasMore ? pagePosts[pagePosts.length - 1]?.id || null : null;
+
+    return NextResponse.json({ posts: pagePosts, nextCursor });
   } catch (error) {
     console.error('GET /api/posts failed:', error);
     return NextResponse.json({ error: 'Failed to load posts' }, { status: 500 });
@@ -82,7 +154,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    await upsertCurrentUserProfile(userId, user);
+    if (!checkRateLimit(`post:${userId}`, { limit: 30, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many posts' }, { status: 429 });
+    }
+
+    await upsertCurrentUser(userId, user);
 
     const body = await request.json();
 
@@ -90,6 +166,31 @@ export async function POST(request: Request) {
     const imageUrl = body.imageUrl ? String(body.imageUrl) : null;
     const type = String(body.type || 'TEXT');
     const visibility = String(body.visibility || 'EVERYONE');
+    const allowedTypes = new Set(['TEXT', 'IMAGE', 'VIDEO', 'VOICE', 'MOOD']);
+    const allowedVisibilities = new Set(['EVERYONE', 'FRIENDS', 'ONLY_ME']);
+
+    if (imageUrl && (imageUrl.startsWith('data:') || imageUrl.startsWith('blob:'))) {
+      return NextResponse.json(
+        { error: 'Post media must be a secure hosted URL' },
+        { status: 400 }
+      );
+    }
+
+    if (imageUrl && imageUrl.length > 2048) {
+      return NextResponse.json({ error: 'Post media URL is too long' }, { status: 400 });
+    }
+
+    if (content.length > 5000) {
+      return NextResponse.json({ error: 'Post content is too long' }, { status: 400 });
+    }
+
+    if (!allowedTypes.has(type)) {
+      return NextResponse.json({ error: 'Invalid post type' }, { status: 400 });
+    }
+
+    if (!allowedVisibilities.has(visibility)) {
+      return NextResponse.json({ error: 'Invalid post visibility' }, { status: 400 });
+    }
 
     if (!content && !imageUrl) {
       return NextResponse.json(
@@ -122,6 +223,26 @@ export async function POST(request: Request) {
         commentsData: true,
       },
     });
+
+    const hashtags = content.match(/#[\w]+/g) || [];
+    await Promise.all(
+      [...new Set(hashtags.map((tag) => tag.slice(1).toLowerCase()))].map((name) =>
+        prisma.hashtag.upsert({
+          where: {
+            name,
+          },
+          create: {
+            name,
+            postCount: 1,
+          },
+          update: {
+            postCount: {
+              increment: 1,
+            },
+          },
+        })
+      )
+    );
 
     return NextResponse.json(post, { status: 201 });
   } catch (error) {

@@ -1,7 +1,7 @@
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
-import { createNotification, upsertCurrentUserProfile } from '@/lib/server/profile';
+import { createNotification, upsertCurrentUser } from '@/lib/server/profile';
 
 export async function POST(req: Request) {
   try {
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       action: 'LIKE' | 'DISLIKE';
     } = body;
 
-    const actor = await upsertCurrentUserProfile(userId, user);
+    const actor = await upsertCurrentUser(userId, user);
     const post = await prisma.post.findUnique({
       where: {
         id: postId,
@@ -125,7 +125,7 @@ export async function POST(req: Request) {
         }
       });
 
-      const postAuthor = await prisma.userProfile.findUnique({
+      const postAuthor = await prisma.user.findUnique({
         where: {
           clerkUserId: post.clerkUserId,
         },

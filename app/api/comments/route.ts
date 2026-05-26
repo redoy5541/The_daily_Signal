@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
-import { createNotification, upsertCurrentUserProfile } from '@/lib/server/profile';
+import { createNotification, upsertCurrentUser } from '@/lib/server/profile';
+import { checkRateLimit } from '@/lib/server/rate-limit';
+
+const allowedCommentTypes = new Set(['TEXT', 'VOICE']);
 
 export async function POST(request: Request) {
   try {
@@ -12,7 +15,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const actor = await upsertCurrentUserProfile(userId, user);
+    if (!checkRateLimit(`comment:${userId}`, { limit: 60, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many comments' }, { status: 429 });
+    }
+
+    const actor = await upsertCurrentUser(userId, user);
 
     const body = await request.json();
 
@@ -33,37 +40,82 @@ export async function POST(request: Request) {
       );
     }
 
-    const comment = await prisma.comment.create({
-      data: {
-        postId,
-        parentId,
-        clerkUserId: userId,
-        userName:
-          user.firstName ||
-          user.username ||
-          user.emailAddresses[0]?.emailAddress ||
-          'EVRY User',
-        type,
-        content,
-        voiceUrl,
-      },
-    });
+    if (!allowedCommentTypes.has(type)) {
+      return NextResponse.json({ error: 'Invalid comment type' }, { status: 400 });
+    }
 
-    await prisma.post.update({
-      where: { id: postId },
-      data: {
-        comments: { increment: 1 },
-        ...(voiceUrl ? { voiceComments: { increment: 1 } } : {}),
-      },
-    });
+    if (content && content.length > 1200) {
+      return NextResponse.json({ error: 'Comment is too long' }, { status: 400 });
+    }
 
-    const post = await prisma.post.findUnique({
+    if (voiceUrl && (voiceUrl.startsWith('data:') || voiceUrl.startsWith('blob:') || voiceUrl.length > 2048)) {
+      return NextResponse.json({ error: 'Voice comment must be a secure hosted URL' }, { status: 400 });
+    }
+
+    const post = await prisma.post.findFirst({
       where: {
         id: postId,
+        archived: false,
+        expiresAt: {
+          gt: new Date(),
+        },
+      },
+      select: {
+        id: true,
+        clerkUserId: true,
       },
     });
+
+    if (!post) {
+      return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+    }
+
+    if (parentId) {
+      const parent = await prisma.comment.findFirst({
+        where: {
+          id: parentId,
+          postId,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (!parent) {
+        return NextResponse.json({ error: 'Parent comment not found' }, { status: 404 });
+      }
+    }
+
+    const comment = await prisma.$transaction(async (tx) => {
+      const created = await tx.comment.create({
+        data: {
+          postId,
+          parentId,
+          clerkUserId: userId,
+          userName:
+            user.firstName ||
+            user.username ||
+            user.emailAddresses[0]?.emailAddress ||
+            'EVRY User',
+          type,
+          content,
+          voiceUrl,
+        },
+      });
+
+      await tx.post.update({
+        where: { id: postId },
+        data: {
+          comments: { increment: 1 },
+          ...(voiceUrl ? { voiceComments: { increment: 1 } } : {}),
+        },
+      });
+
+      return created;
+    });
+
     const postAuthor = post
-      ? await prisma.userProfile.findUnique({
+      ? await prisma.user.findUnique({
           where: {
             clerkUserId: post.clerkUserId,
           },
@@ -131,6 +183,18 @@ export async function PATCH(request: Request) {
         { error: 'Comment text or voice is required' },
         { status: 400 }
       );
+    }
+
+    if (content && content.length > 1200) {
+      return NextResponse.json({ error: 'Comment is too long' }, { status: 400 });
+    }
+
+    if (!allowedCommentTypes.has(type)) {
+      return NextResponse.json({ error: 'Invalid comment type' }, { status: 400 });
+    }
+
+    if (nextVoiceUrl && (nextVoiceUrl.startsWith('data:') || nextVoiceUrl.startsWith('blob:') || nextVoiceUrl.length > 2048)) {
+      return NextResponse.json({ error: 'Voice comment must be a secure hosted URL' }, { status: 400 });
     }
 
     const updated = await prisma.$transaction(async (tx) => {

@@ -1,8 +1,13 @@
 'use client';
 
+import Image from 'next/image';
+import { motion } from 'framer-motion';
+
 import { Avatar } from '@/components/layout/Avatar';
 import { RecordingStatus } from '@/components/composer/RecordingStatus';
 import { CommentSection } from '@/components/comments/CommentSection';
+import { PostActions } from '@/components/post/PostActions';
+import { evryTheme } from '@/lib/theme';
 import type { CommentItem, MediaKind, Post } from '@/types/social';
 
 type PostCardProps = {
@@ -96,37 +101,63 @@ export function PostCard({
   onCancelCommentEdit,
   onDeleteComment,
 }: PostCardProps) {
-  return (
-    <article
-            className="overflow-hidden rounded-[24px] border border-black/10 bg-white/80 shadow-2xl backdrop-blur-3xl dark:border-white/8 dark:bg-[#0b1020]/85"
-    >
-      {post.imageUrl && (
-        <div className="relative">
-          {post.type === 'VOICE' ? (
-            <div className="bg-black/5 p-8 dark:bg-white/5">
-              <audio src={post.imageUrl} controls className="w-full" />
-            </div>
-          ) : post.type === 'VIDEO' || post.imageUrl.startsWith('data:video') ? (
-            <video src={post.imageUrl} controls className="h-[360px] w-full object-cover" />
-          ) : (
-            <img src={post.imageUrl} alt="EVRY post" className="h-[360px] w-full object-cover" />
-          )}
-
-          <div className="absolute right-6 top-6 rounded-full bg-white/85 px-5 py-3 text-sm font-bold text-black dark:bg-[#0b1020]/85 dark:text-white">
-            {getTimeLeft(post.expiresAt, post.archived)}
+  const mediaBlock = post.imageUrl ? (
+    <div className="mb-4 overflow-hidden rounded-[22px] border border-white/10 bg-black/20">
+      <div className="relative">
+        {post.type === 'VOICE' ? (
+          <div className="bg-white/5 p-8">
+            <audio src={post.imageUrl} controls className="w-full" />
           </div>
-        </div>
-      )}
+        ) : post.type === 'VIDEO' || post.imageUrl.startsWith('data:video') ? (
+          <video
+            src={post.imageUrl}
+            controls
+            preload="metadata"
+            className="h-[290px] w-full object-cover sm:h-[330px]"
+          />
+        ) : (
+          <Image
+            src={post.imageUrl}
+            alt="EVRY post"
+            width={960}
+            height={540}
+            loading="lazy"
+            unoptimized
+            className="h-[290px] w-full object-cover sm:h-[330px]"
+          />
+        )}
 
-      <div className="p-6">
-        <div className="mb-5 flex items-center gap-4">
+        {(post.type === 'VIDEO' || post.type === 'VOICE') && (
+          <div className="absolute left-4 top-4 rounded-full border border-fuchsia-300/30 bg-fuchsia-500/25 px-3 py-1 text-xs font-black uppercase tracking-[0.18em] text-fuchsia-100 shadow-[0_0_20px_rgb(217_70_239/0.28)]">
+            Live
+          </div>
+        )}
+
+        <div className="absolute right-4 top-4 rounded-full border border-cyan-300/20 bg-[rgb(var(--evry-surface-strong)/0.84)] px-4 py-2 text-xs font-bold text-cyan-200 shadow-[0_0_18px_rgb(34_211_238/0.18)] backdrop-blur-2xl">
+          {getTimeLeft(post.expiresAt, post.archived)}
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <motion.article
+      className={`${evryTheme.card} overflow-hidden rounded-[28px] p-4`}
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-80px' }}
+      whileHover={{ y: -2 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
+    >
+      <div>
+        <div className="mb-4 flex items-center gap-3">
           <Avatar
             profilePreview={profilePreview}
             onClick={() => onProfilePhotoClick()}
           />
           <div>
-            <p className="font-black">{post.authorName}</p>
-            <p className="text-sm text-black/50 dark:text-white/50">
+            <p className="font-black text-[rgb(var(--evry-text))]">{post.authorName}</p>
+            <p className="text-sm text-[rgb(var(--evry-muted))]">
               @{post.authorUsername || 'you'} · {post.visibility || 'EVERYONE'}
             </p>
           </div>
@@ -137,19 +168,19 @@ export function PostCard({
             <textarea
               value={editDraft}
               onChange={(e) => onEditDraftChange(e.target.value)}
-              className="h-24 w-full resize-none rounded-2xl border border-black/10 bg-white/70 p-4 outline-none dark:border-white/10 dark:bg-white/5"
+              className={`${evryTheme.input} h-24 w-full resize-none rounded-2xl p-4`}
             />
             <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={() => onEditMediaClick()}
-                className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
+                className={`${evryTheme.pill} px-4 py-2 text-xs font-black`}
               >
                 ▧ Change media
               </button>
               {!isRecordingEdit ? (
                 <button
                   onClick={onStartVoiceRecordingForEdit}
-                  className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
+                  className={`${evryTheme.pill} px-4 py-2 text-xs font-black`}
                 >
                   🎙 Replace voice
                 </button>
@@ -182,15 +213,22 @@ export function PostCard({
             )}
 
             {editMediaPreview && (
-              <div className="mt-3 overflow-hidden rounded-[18px] border border-black/10 dark:border-white/10">
+              <div className="mt-3 overflow-hidden rounded-[18px] border border-white/10">
                 {editMediaKind === 'VOICE' ? (
-                  <div className="bg-black/5 p-4 dark:bg-white/5">
+                  <div className="bg-white/5 p-4">
                     <audio src={editMediaPreview} controls className="w-full" />
                   </div>
                 ) : editMediaKind === 'VIDEO' ? (
                   <video src={editMediaPreview} controls className="max-h-[260px] w-full object-cover" />
                 ) : (
-                  <img src={editMediaPreview} alt="Edited media" className="max-h-[260px] w-full object-cover" />
+                  <Image
+                    src={editMediaPreview}
+                    alt="Edited media"
+                    width={720}
+                    height={405}
+                    unoptimized
+                    className="max-h-[260px] w-full object-cover"
+                  />
                 )}
               </div>
             )}
@@ -198,7 +236,7 @@ export function PostCard({
             <div className="mt-3 flex gap-2">
               <button
                 onClick={() => onSaveEdit(post.id)}
-                className="rounded-full bg-fuchsia-500 px-4 py-2 text-xs font-black text-white"
+                className={`${evryTheme.neonButton} px-4 py-2 text-xs font-black`}
               >
                 Save
               </button>
@@ -208,7 +246,7 @@ export function PostCard({
                   onEditMediaPreviewChange(null);
                   onEditMediaKindChange(null);
                 }}
-                className="rounded-full border border-black/10 px-4 py-2 text-xs font-black dark:border-white/10"
+                className={`${evryTheme.pill} px-4 py-2 text-xs font-black`}
               >
                 Cancel
               </button>
@@ -216,74 +254,26 @@ export function PostCard({
           </div>
         ) : (
           post.content && (
-            <p className="mb-5 whitespace-pre-wrap text-base font-semibold leading-relaxed">
+            <p className="mb-4 whitespace-pre-wrap text-[15px] font-semibold leading-relaxed text-[rgb(var(--evry-text))]">
               {post.content}
             </p>
           )
         )}
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => onReactToPost(post.id, 'LIKE')}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            ❤️ {post.likes}
-          </button>
+        {mediaBlock}
 
-          <button
-            onClick={() => onReactToPost(post.id, 'DISLIKE')}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            👎 {post.dislikes || 0}
-          </button>
-
-          <button
-            onClick={() =>
-              onOpenCommentsPostIdChange(openCommentsPostId === post.id ? null : post.id)
-            }
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            💬 {post.comments}
-          </button>
-
-          <button
-            onClick={() => {
-              onOpenCommentsPostIdChange(post.id);
-              onStartVoiceComment(post.id);
-            }}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            🎙 {recordingCommentKey === post.id ? 'Recording' : 'Voice'}
-          </button>
-
-          <button
-            onClick={() => onStartEdit(post)}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            ✎ Edit
-          </button>
-
-          <button
-            onClick={() => onArchivePost(post.id)}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            ▱ {post.archived ? 'Saved' : 'Archive'}
-          </button>
-
-          <button
-            onClick={() => onDeleteTargetChange(post)}
-            className="rounded-full border border-red-500/30 px-3 py-2 text-xs font-black text-red-500 transition hover:bg-red-500 hover:text-white"
-          >
-            ✕ Delete
-          </button>
-
-          <button
-            onClick={() => onReshare(post)}
-            className="rounded-full border border-black/10 px-3 py-2 text-xs font-black transition hover:bg-black hover:text-white dark:border-white/10 dark:hover:bg-white dark:hover:text-black"
-          >
-            ↗ Reshare
-          </button>
-        </div>
+        <PostActions
+          post={post}
+          openCommentsPostId={openCommentsPostId}
+          recordingCommentKey={recordingCommentKey}
+          onReactToPost={onReactToPost}
+          onOpenCommentsPostIdChange={onOpenCommentsPostIdChange}
+          onStartVoiceComment={onStartVoiceComment}
+          onStartEdit={onStartEdit}
+          onArchivePost={onArchivePost}
+          onDeleteTargetChange={onDeleteTargetChange}
+          onReshare={onReshare}
+        />
 
         <CommentSection
           post={post}
@@ -309,6 +299,6 @@ export function PostCard({
           onDeleteComment={onDeleteComment}
         />
       </div>
-    </article>
+    </motion.article>
   );
 }

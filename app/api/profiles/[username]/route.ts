@@ -12,7 +12,7 @@ export async function GET(
     const { username } = await params;
     const normalizedUsername = username.replace(/^@/, '').toLowerCase();
 
-    const profile = await prisma.userProfile.findUnique({
+    const profile = await prisma.user.findUnique({
       where: {
         username: normalizedUsername,
       },
@@ -54,14 +54,15 @@ export async function GET(
           },
         },
       }));
+    const isOwner = Boolean(userId && profile?.clerkUserId === userId);
 
     return NextResponse.json({
       profile: profile || {
         username: normalizedUsername,
         displayName: posts[0]?.authorName || normalizedUsername,
         bio: null,
-        profileImageUrl: null,
-        coverImageUrl: null,
+        avatarUrl: null,
+        coverUrl: null,
       },
       posts,
       stats: {
@@ -70,6 +71,7 @@ export async function GET(
         following: profile?.following.length || 0,
       },
       isFollowing: Boolean(isFollowing),
+      isOwner,
     });
   } catch (error) {
     console.error('GET /api/profiles/[username] failed:', error);

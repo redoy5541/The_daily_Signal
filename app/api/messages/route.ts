@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 
-import { upsertCurrentUserProfile } from '@/lib/server/profile';
+import { upsertCurrentUser } from '@/lib/server/profile';
 import { prisma } from '@/lib/prisma';
 
 export async function GET(request: Request) {
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const profile = await upsertCurrentUserProfile(userId, user);
+    const profile = await upsertCurrentUser(userId, user);
     const { searchParams } = new URL(request.url);
     const username = searchParams.get('username')?.replace(/^@/, '').toLowerCase();
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Username is required' }, { status: 400 });
     }
 
-    const friend = await prisma.userProfile.findUnique({
+    const friend = await prisma.user.findUnique({
       where: {
         username,
       },
@@ -31,19 +31,39 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
     }
 
+    const conversation = await prisma.conversation.findFirst({
+      where: {
+        AND: [
+          { participants: { some: { userId: profile.id } } },
+          { participants: { some: { userId: friend.id } } },
+        ],
+      },
+    });
+
+    if (!conversation) {
+      return NextResponse.json([]);
+    }
+
     const messages = await prisma.message.findMany({
       where: {
-        OR: [
-          { senderId: profile.id, receiverId: friend.id },
-          { senderId: friend.id, receiverId: profile.id },
-        ],
+        conversationId: conversation.id,
       },
       orderBy: {
         createdAt: 'asc',
       },
     });
 
-    return NextResponse.json(messages);
+    return NextResponse.json(
+      messages.map((message) => ({
+        id: message.id,
+        senderId: message.senderId,
+        content: message.content,
+        createdAt: message.createdAt,
+        mine: message.senderId === profile.id,
+        delivered: Boolean(message.deliveredAt),
+        read: Boolean(message.readAt || message.read),
+      }))
+    );
   } catch (error) {
     console.error('GET /api/messages failed:', error);
     return NextResponse.json({ error: 'Failed to load messages' }, { status: 500 });
@@ -63,17 +83,24 @@ export async function POST(request: Request) {
     const username = String(body.username || '').replace(/^@/, '').toLowerCase();
     const content = String(body.content || '').trim();
 
-    if (!username || !content) {
+    if (!username || username.length > 32 || !content) {
       return NextResponse.json(
         { error: 'Username and message are required' },
         { status: 400 }
       );
     }
 
-    const sender = await upsertCurrentUserProfile(userId, user);
-    const receiver = await prisma.userProfile.findUnique({
+    if (content.length > 2000) {
+      return NextResponse.json({ error: 'Message is too long' }, { status: 400 });
+    }
+
+    const sender = await upsertCurrentUser(userId, user);
+    const receiver = await prisma.user.findUnique({
       where: {
         username,
+      },
+      select: {
+        id: true,
       },
     });
 
@@ -81,11 +108,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
     }
 
+    if (receiver.id === sender.id) {
+      return NextResponse.json({ error: 'You cannot message yourself' }, { status: 400 });
+    }
+
+    const existingConversation = await prisma.conversation.findFirst({
+      where: {
+        AND: [
+          { participants: { some: { userId: sender.id } } },
+          { participants: { some: { userId: receiver.id } } },
+        ],
+      },
+    });
+
+    const conversation =
+      existingConversation ||
+      (await prisma.conversation.create({
+        data: {
+          participants: {
+            create: [{ userId: sender.id }, { userId: receiver.id }],
+          },
+        },
+      }));
+
     const message = await prisma.message.create({
       data: {
+        conversationId: conversation.id,
         senderId: sender.id,
-        receiverId: receiver.id,
         content,
+        deliveredAt: new Date(),
       },
     });
 

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   SignInButton,
   SignUpButton,
@@ -180,9 +181,12 @@ export default function LandingPage() {
           <div className="relative hidden min-h-[650px] items-center justify-center xl:flex">
             <div className="relative z-20 rotate-[8deg] rounded-[38px] border border-white/10 bg-[#0b0b12] p-5 shadow-[0_0_120px_rgba(168,85,247,0.18)] transition-all duration-500 hover:rotate-[4deg] hover:scale-[1.03]">
               <div className="overflow-hidden rounded-[28px]">
-                <img
+                <Image
                   src={active.image}
                   alt={active.label}
+                  width={300}
+                  height={340}
+                  priority
                   className="h-[340px] w-[300px] object-cover transition duration-700"
                 />
               </div>

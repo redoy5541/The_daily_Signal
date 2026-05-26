@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 
-import { upsertCurrentUserProfile } from '@/lib/server/profile';
-import { prisma } from '@/lib/prisma';
+import { upsertCurrentUser } from '@/lib/server/profile';
+import {
+  getNotificationsForUser,
+  markNotificationsRead,
+} from '@/lib/server/notifications';
 
 export async function GET() {
   try {
@@ -13,16 +16,8 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const profile = await upsertCurrentUserProfile(userId, user);
-    const notifications = await prisma.notification.findMany({
-      where: {
-        userId: profile.id,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: 50,
-    });
+    const profile = await upsertCurrentUser(userId, user);
+    const notifications = await getNotificationsForUser(profile.id);
 
     return NextResponse.json({
       notifications,
@@ -46,17 +41,9 @@ export async function PATCH() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const profile = await upsertCurrentUserProfile(userId, user);
+    const profile = await upsertCurrentUser(userId, user);
 
-    await prisma.notification.updateMany({
-      where: {
-        userId: profile.id,
-        read: false,
-      },
-      data: {
-        read: true,
-      },
-    });
+    await markNotificationsRead(profile.id);
 
     return NextResponse.json({ success: true });
   } catch (error) {

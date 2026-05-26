@@ -15,8 +15,8 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-      <html lang="en">
-        <body>
+      <html lang="en" className="dark" suppressHydrationWarning>
+        <body className="bg-[#050816] text-white">
           <Providers>{children}</Providers>
         </body>
       </html>

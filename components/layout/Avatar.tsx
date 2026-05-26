@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+
 type AvatarProps = {
   profilePreview: string | null;
   onClick: () => void;
@@ -13,13 +15,22 @@ export function Avatar({ profilePreview, onClick, size = 'md' }: AvatarProps) {
   return (
     <button
       onClick={onClick}
-      className={`${sizeClass} overflow-hidden rounded-full border border-fuchsia-500 bg-white text-xl font-black text-black dark:bg-[#101322] dark:text-white`}
+      className={`${sizeClass} evry-story-ring overflow-hidden rounded-full p-[2px] text-xl font-black text-[rgb(var(--evry-text))]`}
     >
-      {profilePreview ? (
-        <img src={profilePreview} alt="Profile" className="h-full w-full object-cover" />
-      ) : (
-        'E'
-      )}
+      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[rgb(var(--evry-surface-strong))]">
+        {profilePreview ? (
+          <Image
+            src={profilePreview}
+            alt="Profile"
+            width={96}
+            height={96}
+            unoptimized
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          'E'
+        )}
+      </span>
     </button>
   );
 }

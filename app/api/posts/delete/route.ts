@@ -22,6 +22,9 @@ export async function POST(request: Request) {
         id: postId,
         clerkUserId: userId,
       },
+      select: {
+        id: true,
+      },
     });
 
     if (!post) {

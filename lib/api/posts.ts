@@ -1,6 +1,11 @@
 import { apiRequest } from '@/lib/api/client';
 import type { ComposerMode, MediaKind, Post, Visibility } from '@/types/social';
 
+export type PostCursorPage = {
+  posts: Post[];
+  nextCursor: string | null;
+};
+
 export type CreatePostInput = {
   content: string;
   imageUrl: string | null;
@@ -15,8 +20,21 @@ export type EditPostInput = {
   type: NonNullable<MediaKind> | 'TEXT';
 };
 
-export function listPosts() {
-  return apiRequest<Post[]>('/api/posts', { cache: 'no-store' });
+export function listPosts(params?: {
+  cursor?: string | null;
+  feed?: 'EVERYONE' | 'FOLLOWING';
+  search?: string;
+  limit?: number;
+}) {
+  const url = new URL('/api/posts', window.location.origin);
+  const { cursor, feed = 'EVERYONE', search = '', limit = 10 } = params || {};
+
+  url.searchParams.set('feed', feed);
+  url.searchParams.set('limit', String(limit));
+  if (cursor) url.searchParams.set('cursor', cursor);
+  if (search.trim()) url.searchParams.set('search', search.trim());
+
+  return apiRequest<PostCursorPage>(url.toString(), { cache: 'no-store' });
 }
 
 export function createPost(input: CreatePostInput) {
