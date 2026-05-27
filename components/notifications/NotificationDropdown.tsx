@@ -10,9 +10,11 @@ type NotificationDropdownProps = {
   onMarkAllRead: () => void;
 };
 
-function formatRelativeTime(value: string) {
+function formatRelativeTime(value: string, now: number | null) {
+  if (!now) return 'Just now';
+
   const date = new Date(value);
-  const diffSeconds = Math.floor((date.getTime() - Date.now()) / 1000);
+  const diffSeconds = Math.floor((date.getTime() - now) / 1000);
   const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
   const absSeconds = Math.abs(diffSeconds);
@@ -32,7 +34,17 @@ export function NotificationDropdown({
   onMarkAllRead,
 }: NotificationDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncTime = window.setTimeout(() => setNow(Date.now()), 0);
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => {
+      window.clearTimeout(syncTime);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -50,10 +62,10 @@ export function NotificationDropdown({
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="group inline-flex items-center gap-3 rounded-[22px] border border-white/10 bg-[#0b1221]/95 px-4 py-3 text-sm font-black uppercase tracking-[0.35em] text-white transition hover:border-white/20"
+        className="group inline-flex max-w-full items-center gap-3 overflow-hidden rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.82)] px-4 py-3 text-sm font-black uppercase tracking-[0.24em] text-[rgb(var(--evry-text))] transition-all duration-200 hover:border-cyan-300/30"
       >
         <span className="text-lg">🔔</span>
-        <span>Notifications</span>
+        <span className="truncate">Notifications</span>
         {unreadCount > 0 && (
           <span className="rounded-full bg-fuchsia-500 px-2 py-0.5 text-[11px] font-black text-white">
             {unreadCount}
@@ -62,13 +74,13 @@ export function NotificationDropdown({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-3 w-[min(360px,calc(100vw-2rem))] rounded-[32px] border border-white/10 bg-[#060716]/95 p-4 shadow-[0_35px_90px_rgba(0,0,0,0.35)] backdrop-blur-3xl">
+        <div className="absolute right-0 top-full z-50 mt-3 w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-[28px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.94)] p-4 shadow-[var(--evry-glow-soft)] backdrop-blur-2xl">
           <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
-            <div>
+            <div className="min-w-0 flex-1 overflow-hidden">
               <p className="text-sm font-black uppercase tracking-[0.35em] text-white/80">
                 Activity
               </p>
-              <p className="text-xs text-white/40">
+              <p className="truncate text-xs text-[rgb(var(--evry-muted))]">
                 {unreadCount ? `${unreadCount} unread` : 'All caught up'}
               </p>
             </div>
@@ -102,15 +114,15 @@ export function NotificationDropdown({
               notifications.map((notification) => (
                 <div
                   key={notification.id}
-                  className={`rounded-[24px] border px-4 py-3 transition ${
+                  className={`overflow-hidden rounded-[20px] border px-4 py-3 transition-all duration-200 ${
                     notification.read
                       ? 'border-white/10 bg-white/5'
                       : 'border-fuchsia-500/20 bg-fuchsia-500/10'
                   }`}
                 >
-                  <p className="text-sm font-black text-white">{notification.text}</p>
-                  <p className="mt-2 text-xs text-white/40">
-                    {formatRelativeTime(notification.createdAt)}
+                  <p className="truncate text-sm font-black text-[rgb(var(--evry-text))]">{notification.text}</p>
+                  <p className="mt-2 truncate text-xs text-[rgb(var(--evry-muted))]">
+                    {formatRelativeTime(notification.createdAt, now)}
                   </p>
                 </div>
               ))

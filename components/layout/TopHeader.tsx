@@ -3,16 +3,18 @@
 import { UserButton } from '@clerk/nextjs';
 
 import { Avatar } from '@/components/layout/Avatar';
-import { evryTheme } from '@/lib/theme';
+import type { ThemeMode } from '@/types/social';
 
 type TopHeaderProps = {
   searchQuery: string;
   profilePreview: string | null;
   displayName: string;
   unreadCount: number;
+  themeMode: ThemeMode;
   onSearchQueryChange: (value: string) => void;
   onCreateClick: () => void;
   onProfilePhotoClick: () => void;
+  onThemeModeChange: (mode: ThemeMode) => void;
 };
 
 export function TopHeader({
@@ -20,54 +22,72 @@ export function TopHeader({
   profilePreview,
   displayName,
   unreadCount,
+  themeMode,
   onSearchQueryChange,
   onCreateClick,
   onProfilePhotoClick,
+  onThemeModeChange,
 }: TopHeaderProps) {
   return (
-    <header className="sticky top-0 z-50 flex h-[72px] shrink-0 items-center border-b border-white/10 bg-[#050816]/80 px-6 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.28)]">
-      <div className="flex w-full items-center gap-4">
-        <div className="hidden items-center gap-2 md:flex">
-          <span className="h-3 w-3 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.45)]" />
-          <span className="h-3 w-3 rounded-full bg-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.35)]" />
-          <span className="h-3 w-3 rounded-full bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.35)]" />
+    <header className="evry-solid-surface sticky top-0 z-50 flex h-[72px] shrink-0 items-center border-b border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] px-4 text-[rgb(var(--evry-text))] shadow-[var(--evry-glow-soft)] backdrop-blur-xl lg:px-5">
+      <div className="flex w-full items-center gap-3">
+        <div className="lg:hidden">
+          <Avatar profilePreview={profilePreview} onClick={onProfilePhotoClick} size="sm" />
         </div>
 
-        <button
-          onClick={onProfilePhotoClick}
-          className="md:hidden"
-          aria-label="Open profile photo"
-        >
-          <Avatar profilePreview={profilePreview} onClick={onProfilePhotoClick} size="sm" />
-        </button>
-
-        <div className="hidden min-w-[190px] items-center gap-3 pl-3 md:flex">
-          <p className="text-3xl font-black italic tracking-[-0.08em] text-white drop-shadow-[0_0_18px_rgba(34,211,238,0.25)]">
+        <div className="hidden min-w-[220px] items-center gap-2 lg:flex">
+          <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-cyan-400 via-violet-500 to-fuchsia-500 shadow-[0_0_20px_rgba(0,200,255,0.25)]" />
+          <p className="text-xl font-black tracking-tight text-[rgb(var(--evry-text))]">
             EVRY
           </p>
-          <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_16px_rgba(34,211,238,0.9)]" />
         </div>
 
-        <div className="mx-auto flex w-full max-w-[620px] items-center rounded-full border border-white/10 bg-[#0b1020]/82 px-5 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_0_28px_rgba(34,211,238,0.08)]">
+        <div className="evry-search mx-auto flex w-full max-w-[500px] items-center rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-input))] px-4 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] lg:max-w-[560px]">
           <span className="mr-2 text-cyan-200/70">⌕</span>
           <input
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
             placeholder="Search EVRY"
-            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/35"
+            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[rgb(var(--evry-text))] outline-none placeholder:text-slate-400 dark:placeholder:text-[rgb(var(--evry-muted))]"
           />
         </div>
 
         <div className="flex items-center gap-2">
+          <select
+            value={themeMode}
+            onChange={(event) => onThemeModeChange(event.target.value as ThemeMode)}
+            aria-label="Theme"
+            className="evry-search h-9 rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-input))] px-2 text-[11px] font-black text-[rgb(var(--evry-text))] outline-none lg:hidden"
+          >
+            <option value="system">System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+          <div className="evry-search hidden rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-input))] p-1 lg:flex">
+            {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onThemeModeChange(mode)}
+                className={`rounded-full px-3 py-1.5 text-[11px] font-black capitalize transition-all duration-200 ${
+                  themeMode === mode
+                    ? 'bg-cyan-400 text-slate-950 shadow-[0_0_16px_rgba(34,211,238,0.22)]'
+                    : 'text-[rgb(var(--evry-muted))] hover:text-[rgb(var(--evry-text))]'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
           <button
             onClick={onCreateClick}
-            className={`${evryTheme.pill} flex h-10 w-10 items-center justify-center p-0 text-lg text-cyan-100`}
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] p-0 text-sm text-[rgb(var(--evry-muted))] transition-all duration-200 hover:bg-cyan-400/10 hover:text-[rgb(var(--evry-text))]"
             aria-label="Create post"
           >
             ✎
           </button>
           <button
-            className={`${evryTheme.pill} relative flex h-10 w-10 items-center justify-center p-0 text-lg text-cyan-100`}
+            className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] p-0 text-sm text-[rgb(var(--evry-muted))] transition-all duration-200 hover:bg-cyan-400/10 hover:text-[rgb(var(--evry-text))]"
             aria-label="Notifications"
           >
             ♢
@@ -77,9 +97,9 @@ export function TopHeader({
               </span>
             )}
           </button>
-          <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pl-1 pr-3 md:flex">
+          <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] py-1 pl-1 pr-3 lg:flex">
             <Avatar profilePreview={profilePreview} onClick={onProfilePhotoClick} size="sm" />
-            <span className="max-w-28 truncate text-sm font-black text-white">{displayName}</span>
+            <span className="max-w-28 truncate text-sm font-black text-[rgb(var(--evry-text))]">{displayName}</span>
             <UserButton />
           </div>
         </div>

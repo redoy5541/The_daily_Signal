@@ -5,3 +5,4 @@ export type ToastMessage = {
 };
 
 export type MobileTab = 'HOME' | 'FRIENDS' | 'CREATE' | 'MESSAGES' | 'PROFILE';
+export type ThemeMode = 'light' | 'dark' | 'system';

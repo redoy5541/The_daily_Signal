@@ -62,8 +62,8 @@ export function Composer({
   onProfilePhotoClick,
 }: ComposerProps) {
   return (
-    <div className={`${evryTheme.panelStrong} mb-5 rounded-[28px] p-4`}>
-      <div className="mb-4 flex items-start gap-3">
+    <div className="mb-4 rounded-[24px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] p-4 shadow-[var(--evry-glow-soft)] backdrop-blur-xl transition-all duration-200">
+      <div className="mb-3 flex items-center gap-3">
         <Avatar
           profilePreview={profilePreview}
           onClick={onProfilePhotoClick}
@@ -72,8 +72,8 @@ export function Composer({
         <textarea
           value={draft}
           onChange={(e) => onDraftChange(e.target.value)}
-          placeholder="Share the vibe..."
-          className="h-12 min-w-0 flex-1 resize-none bg-transparent pt-2 text-sm font-semibold text-[rgb(var(--evry-text))] outline-none placeholder:text-[rgb(var(--evry-muted))]"
+          placeholder="What's on your mind?"
+          className="h-11 min-w-0 flex-1 resize-none rounded-2xl border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-input))] px-4 py-3 text-sm font-semibold text-[rgb(var(--evry-text))] outline-none placeholder:text-[rgb(var(--evry-muted))]"
         />
         {(draft || mediaPreview) && (
           <button
@@ -85,7 +85,7 @@ export function Composer({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-3 border-b border-[rgb(var(--evry-border))] pb-4">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-white/55">
         {[
           ['MEDIA', 'Media', 'MEDIA'],
           ['GIF', 'GIF', 'MOOD'],
@@ -96,10 +96,10 @@ export function Composer({
           <button
             key={key}
             onClick={() => onModeChange(nextMode as ComposerMode)}
-            className={`rounded-full px-4 py-2 text-sm font-black transition ${
+            className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
               mode === nextMode
-                ? 'bg-gradient-to-r from-cyan-400/30 to-fuchsia-500/30 text-[rgb(var(--evry-text))] shadow-[0_0_20px_rgb(34_211_238/0.16)]'
-                : 'text-[rgb(var(--evry-muted))] hover:bg-[rgb(var(--evry-surface)/0.52)] hover:text-[rgb(var(--evry-text))]'
+                ? 'border-fuchsia-400/30 bg-fuchsia-500/15 text-fuchsia-200 shadow-[0_0_18px_rgba(217,70,239,0.25)]'
+                : 'border-white/10 bg-white/[0.03] text-white/60 hover:border-cyan-400/30 hover:text-white'
             }`}
           >
             {label}
@@ -222,7 +222,7 @@ export function Composer({
         <button
           onClick={onPublish}
           disabled={loading || uploadingMedia}
-          className={`${evryTheme.neonButton} min-w-32 rounded-[20px] px-8 py-4 font-black disabled:opacity-50`}
+          className="min-w-28 rounded-2xl bg-gradient-to-r from-blue-500 to-cyan-500 px-6 py-3 font-semibold text-white shadow-[0_0_22px_rgba(37,99,235,0.28)] transition hover:-translate-y-0.5 disabled:opacity-50"
         >
           {loading ? 'Posting...' : uploadingMedia ? 'Uploading...' : 'Post'}
         </button>

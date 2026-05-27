@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import type { RefObject } from 'react';
 
-import { PostComposer } from '@/components/composer/PostComposer';
-import { FeedSkeleton } from '@/components/feed/FeedSkeleton';
+import { Composer } from '@/components/feed/Composer';
+import { FeedList } from '@/components/feed/FeedList';
+import { StoryBar } from '@/components/feed/StoryBar';
 import { Avatar } from '@/components/layout/Avatar';
 import { MessagesPanel } from '@/components/messages/MessagesPanel';
-import { PostCard } from '@/components/post/PostCard';
-import { StoriesRail } from '@/components/stories/StoriesRail';
 import { evryTheme } from '@/lib/theme';
 import type {
   ChatMessage,
@@ -226,20 +225,20 @@ export function Feed({
 }: FeedProps) {
   return (
     <motion.section
-      className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain px-0 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-1 [scrollbar-width:none] lg:pb-4 xl:pr-1"
+      className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 [scrollbar-width:none] sm:px-4 lg:px-0 lg:pb-4 lg:pt-0 xl:pr-1"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: 'easeOut' }}
     >
-      <div className="mx-auto w-full max-w-[900px]">
+      <div className="w-full">
         {(mobileTab === 'HOME' || mobileTab === 'CREATE') && (
           <>
-            <StoriesRail
+            <StoryBar
               storyUsers={storyUsers}
               storiesRef={storiesRef}
               onScrollStories={onScrollStories}
             />
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+            <div className="mb-4 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-1 [scrollbar-width:none] md:bg-transparent md:border-0 md:p-0">
               {[
                 ['For You', 'EVERYONE'],
                 ['Following', 'FOLLOWING'],
@@ -533,7 +532,7 @@ export function Feed({
 
         {(mobileTab === 'HOME' || mobileTab === 'CREATE') && (
           <>
-            <PostComposer
+            <Composer
               draft={draft}
               mode={mode}
               visibility={visibility}
@@ -560,88 +559,56 @@ export function Feed({
               onProfilePhotoClick={onProfilePhotoClick}
             />
 
-            {postsLoading ? (
-              <FeedSkeleton />
-            ) : postsError ? (
-              <div className={`${evryTheme.card} rounded-[28px] p-8 text-center`}>
-                <p className="text-lg font-black">Could not load pulses</p>
-                <p className="mt-2 text-sm text-[rgb(var(--evry-muted))]">
-                  Refresh EVRY or try again in a moment.
-                </p>
-              </div>
-            ) : rankedPosts.length === 0 ? (
-              <div className={`${evryTheme.card} rounded-[28px] p-8 text-center`}>
-                <p className="text-lg font-black">No pulses found</p>
-                <p className="mt-2 text-sm text-[rgb(var(--evry-muted))]">
-                  Try a different search or publish the first pulse.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                {rankedPosts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    currentUserId={userId}
-                    profilePreview={profilePreview}
-                    editingPostId={editingPostId}
-                    editDraft={editDraft}
-                    editMediaPreview={editMediaPreview}
-                    editMediaKind={editMediaKind}
-                    isRecordingEdit={isRecordingEdit}
-                    recordingSeconds={recordingSeconds}
-                    openCommentsPostId={openCommentsPostId}
-                    commentDrafts={commentDrafts}
-                    commentVoiceDrafts={commentVoiceDrafts}
-                    recordingCommentKey={recordingCommentKey}
-                    editingCommentId={editingCommentId}
-                    editCommentDraft={editCommentDraft}
-                    editCommentVoiceUrl={editCommentVoiceUrl}
-                    getTimeLeft={getTimeLeft}
-                    onProfilePhotoClick={onProfilePhotoClick}
-                    onEditMediaClick={onEditMediaClick}
-                    onEditDraftChange={onEditDraftChange}
-                    onEditMediaPreviewChange={onEditMediaPreviewChange}
-                    onEditMediaKindChange={onEditMediaKindChange}
-                    onStartVoiceRecordingForEdit={onStartVoiceRecordingForEdit}
-                    onStopVoiceRecordingForEdit={onStopVoiceRecordingForEdit}
-                    onSaveEdit={onSaveEdit}
-                    onCancelEdit={onCancelEdit}
-                    onReactToPost={onReactToPost}
-                    onOpenCommentsPostIdChange={onOpenCommentsPostIdChange}
-                    onStartVoiceComment={onStartVoiceComment}
-                    onStartEdit={onStartEdit}
-                    onArchivePost={onArchivePost}
-                    onDeleteTargetChange={onDeleteTargetChange}
-                    onReshare={onReshare}
-                    onCommentDraftsChange={onCommentDraftsChange}
-                    onEditCommentDraftChange={onEditCommentDraftChange}
-                    onAddComment={onAddComment}
-                    onStopVoiceComment={onStopVoiceComment}
-                    onCancelVoiceComment={onCancelVoiceComment}
-                    onRemoveVoiceDraft={onRemoveVoiceDraft}
-                    onStartCommentEdit={onStartCommentEdit}
-                    onSaveCommentEdit={onSaveCommentEdit}
-                    onCancelCommentEdit={onCancelCommentEdit}
-                    onDeleteComment={onDeleteComment}
-                  />
-                ))}
-
-                <div ref={loadMoreRef} />
-
-                {isFetchingMore && (
-                  <div className="mt-6">
-                    <FeedSkeleton />
-                  </div>
-                )}
-
-                {!hasMorePosts && !postsLoading && (
-                  <div className={`${evryTheme.panel} mt-6 rounded-[28px] p-5 text-center text-sm font-black text-[rgb(var(--evry-muted))]`}>
-                    You’re all caught up.
-                  </div>
-                )}
-              </div>
-            )}
+            <FeedList
+              postsLoading={postsLoading}
+              postsError={postsError}
+              rankedPosts={rankedPosts}
+              userId={userId}
+              profilePreview={profilePreview}
+              editingPostId={editingPostId}
+              editDraft={editDraft}
+              editMediaPreview={editMediaPreview}
+              editMediaKind={editMediaKind}
+              isRecordingEdit={isRecordingEdit}
+              recordingSeconds={recordingSeconds}
+              openCommentsPostId={openCommentsPostId}
+              commentDrafts={commentDrafts}
+              commentVoiceDrafts={commentVoiceDrafts}
+              recordingCommentKey={recordingCommentKey}
+              editingCommentId={editingCommentId}
+              editCommentDraft={editCommentDraft}
+              editCommentVoiceUrl={editCommentVoiceUrl}
+              isFetchingMore={isFetchingMore}
+              hasMorePosts={hasMorePosts}
+              loadMoreRef={loadMoreRef}
+              getTimeLeft={getTimeLeft}
+              onProfilePhotoClick={onProfilePhotoClick}
+              onEditMediaClick={onEditMediaClick}
+              onEditDraftChange={onEditDraftChange}
+              onEditMediaPreviewChange={onEditMediaPreviewChange}
+              onEditMediaKindChange={onEditMediaKindChange}
+              onStartVoiceRecordingForEdit={onStartVoiceRecordingForEdit}
+              onStopVoiceRecordingForEdit={onStopVoiceRecordingForEdit}
+              onSaveEdit={onSaveEdit}
+              onCancelEdit={onCancelEdit}
+              onReactToPost={onReactToPost}
+              onOpenCommentsPostIdChange={onOpenCommentsPostIdChange}
+              onStartVoiceComment={onStartVoiceComment}
+              onStartEdit={onStartEdit}
+              onArchivePost={onArchivePost}
+              onDeleteTargetChange={onDeleteTargetChange}
+              onReshare={onReshare}
+              onCommentDraftsChange={onCommentDraftsChange}
+              onEditCommentDraftChange={onEditCommentDraftChange}
+              onAddComment={onAddComment}
+              onStopVoiceComment={onStopVoiceComment}
+              onCancelVoiceComment={onCancelVoiceComment}
+              onRemoveVoiceDraft={onRemoveVoiceDraft}
+              onStartCommentEdit={onStartCommentEdit}
+              onSaveCommentEdit={onSaveCommentEdit}
+              onCancelCommentEdit={onCancelCommentEdit}
+              onDeleteComment={onDeleteComment}
+            />
           </>
         )}
       </div>

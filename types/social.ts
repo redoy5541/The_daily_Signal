@@ -9,4 +9,4 @@ export type {
   TrendingTerm,
   Visibility,
 } from '@/types/post';
-export type { MobileTab, ToastMessage } from '@/types/ui';
+export type { MobileTab, ThemeMode, ToastMessage } from '@/types/ui';

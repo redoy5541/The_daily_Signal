@@ -4,14 +4,14 @@ import { useClerk, useUser } from '@clerk/nextjs';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Feed } from '@/components/feed/Feed';
-import { DesktopShell } from '@/components/layout/DesktopShell';
-import { MobileShell } from '@/components/layout/MobileShell';
 import { RightRail } from '@/components/layout/RightRail';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
 import { useNotifications } from '@/hooks/useNotifications';
 import { CameraModal } from '@/components/modals/CameraModal';
 import { DeletePostModal } from '@/components/modals/DeletePostModal';
+import { VibeDesktopUI } from '@/components/ui/VibeDesktopUI';
+import { VibePhoneUI } from '@/components/ui/VibePhoneUI';
 import {
   addComment as addCommentRequest,
   deleteComment as deleteCommentRequest,
@@ -44,6 +44,7 @@ import type {
   MediaKind,
   MobileTab,
   Post,
+  ThemeMode,
   ToastMessage,
   Visibility,
 } from '@/types/social';
@@ -98,6 +99,7 @@ export default function HomeClient() {
   const [isRecordingCamera, setIsRecordingCamera] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileTab, setMobileTab] = useState<MobileTab>('HOME');
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [isMobileLayout, setIsMobileLayout] = useState<boolean | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -243,7 +245,7 @@ export default function HomeClient() {
   }, []);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const mediaQuery = window.matchMedia('(max-width: 1023px)');
     const syncLayout = () => setIsMobileLayout(mediaQuery.matches);
 
     syncLayout();
@@ -251,6 +253,38 @@ export default function HomeClient() {
 
     return () => mediaQuery.removeEventListener('change', syncLayout);
   }, []);
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('evry_theme_mode');
+    let syncTheme: number | undefined;
+
+    if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
+      syncTheme = window.setTimeout(() => setThemeMode(savedTheme), 0);
+    }
+
+    return () => {
+      if (syncTheme) window.clearTimeout(syncTheme);
+    };
+  }, []);
+
+  useEffect(() => {
+    const systemQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => {
+      const resolvedTheme =
+        themeMode === 'system' ? (systemQuery.matches ? 'dark' : 'light') : themeMode;
+
+      document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+      document.documentElement.classList.toggle('light', resolvedTheme === 'light');
+      document.documentElement.dataset.themeMode = themeMode;
+      document.documentElement.style.colorScheme = resolvedTheme;
+      localStorage.setItem('evry_theme_mode', themeMode);
+    };
+
+    applyTheme();
+    systemQuery.addEventListener('change', applyTheme);
+
+    return () => systemQuery.removeEventListener('change', applyTheme);
+  }, [themeMode]);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | undefined;
@@ -1184,6 +1218,23 @@ export default function HomeClient() {
       });
   }
 
+  const topbar = (
+    <Topbar
+      searchQuery={searchQuery}
+      profilePreview={profilePreview}
+      displayName={displayName}
+      unreadCount={unreadCount}
+      onSearchQueryChange={setSearchQuery}
+      onCreateClick={() => {
+        setMobileTab('CREATE');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      onProfilePhotoClick={() => profileInputRef.current?.click()}
+      themeMode={themeMode}
+      onThemeModeChange={setThemeMode}
+    />
+  );
+
   return (
     <main className={evryTheme.app}>
       <input
@@ -1203,21 +1254,9 @@ export default function HomeClient() {
 
       <div className={evryTheme.ambient} />
 
-      <Topbar
-        searchQuery={searchQuery}
-        profilePreview={profilePreview}
-        displayName={displayName}
-        unreadCount={unreadCount}
-        onSearchQueryChange={setSearchQuery}
-        onCreateClick={() => {
-          setMobileTab('CREATE');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onProfilePhotoClick={() => profileInputRef.current?.click()}
-      />
-
       {isMobileLayout === false && (
-        <DesktopShell
+        <VibeDesktopUI
+          topbar={topbar}
           sidebar={
             <Sidebar
             mobileTab={mobileTab}
@@ -1341,7 +1380,6 @@ export default function HomeClient() {
             <RightRail
             trendingTerms={trendingTerms}
             friends={friends}
-            userResults={userSearchTerm.length > 1 ? userSearchQuery.data || [] : discoverUsersQuery.data || []}
             friendNameDraft={friendNameDraft}
             friendUsernameDraft={friendUsernameDraft}
             activeChat={activeChat}
@@ -1355,7 +1393,6 @@ export default function HomeClient() {
             onFriendNameDraftChange={setFriendNameDraft}
             onFriendUsernameDraftChange={setFriendUsernameDraft}
             onCreateFriend={createFriend}
-            onFollowUser={followUser}
             onActiveChatChange={setActiveChat}
             onChatDraftChange={setChatDraft}
             onSendMessage={sendMessage}
@@ -1365,7 +1402,10 @@ export default function HomeClient() {
       )}
 
       {isMobileLayout === true && (
-        <MobileShell
+        <VibePhoneUI
+          topbar={topbar}
+          mobileTab={mobileTab}
+          onChangeTab={setMobileTab}
           feed={
             <Feed
             mobileTab={mobileTab}
@@ -1494,45 +1534,6 @@ export default function HomeClient() {
         ))}
       </div>
 
-      <button
-        onClick={() => {
-          setMobileTab('CREATE');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-cyan-300/30 bg-gradient-to-br from-cyan-400 via-blue-500 to-fuchsia-500 text-3xl font-black text-white shadow-[0_0_35px_rgba(217,70,239,0.45)] transition hover:-translate-y-1 md:hidden"
-      >
-        +
-      </button>
-
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-cyan-400/20 bg-[#050812]/80 px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-[0_-18px_60px_rgb(0_0_0/0.16)] backdrop-blur-2xl md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
-          {[
-            ['HOME', '⌂', 'Home'],
-            ['FRIENDS', '⌕', 'Explore'],
-            ['CREATE', '+', 'Create'],
-            ['MESSAGES', '☵', 'Messages'],
-            ['PROFILE', 'E', 'Profile'],
-          ].map(([key, icon, label]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setMobileTab(key as 'HOME' | 'FRIENDS' | 'CREATE' | 'MESSAGES' | 'PROFILE');
-                if (key === 'CREATE') {
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-              }}
-              className={`rounded-[16px] px-2 py-2 text-center transition ${
-                mobileTab === key
-                  ? 'bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-white shadow-[0_0_22px_rgb(34_211_238/0.24)]'
-                  : 'text-[rgb(var(--evry-muted))]'
-              }`}
-            >
-              <span className="block text-lg font-black">{icon}</span>
-              <span className="block text-[10px] font-black">{label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
 
       <CameraModal
         open={cameraOpen}
