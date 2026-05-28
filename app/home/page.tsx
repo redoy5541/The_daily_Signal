@@ -1,11 +1,13 @@
 import { auth } from '@clerk/nextjs/server';
 import HomeClient from './HomeClient';
 
-export default async function HomePage() {
-  const { isAuthenticated, redirectToSignIn } = await auth();
+export const dynamic = 'force-dynamic';
 
-  if (!isAuthenticated) {
-    return redirectToSignIn({ returnBackUrl: '/home' });
+export default async function HomePage() {
+  const { userId, redirectToSignIn } = await auth();
+
+  if (!userId) {
+    redirectToSignIn();
   }
 
   return <HomeClient />;

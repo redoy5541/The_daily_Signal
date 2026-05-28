@@ -38,7 +38,7 @@ export function VibePhoneUI({
           <div className="grid grid-cols-5 gap-1">
             {[
               ['HOME', '⌂', 'Home'],
-              ['FRIENDS', '⌕', 'Explore'],
+              ['EXPLORE', '⌕', 'Explore'],
               ['CREATE', '+', 'Create'],
               ['MESSAGES', '☵', 'Messages'],
               ['PROFILE', '♙', 'Profile'],

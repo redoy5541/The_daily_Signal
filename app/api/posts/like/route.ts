@@ -2,19 +2,10 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { createNotification, upsertCurrentUser } from '@/lib/server/profile';
+import { toggleSupabaseLike } from '@/lib/server/supabase-posts';
 
 export async function POST(req: Request) {
   try {
-    const { userId } = await auth();
-    const user = await currentUser();
-
-    if (!userId || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
-
     const body = await req.json();
 
     const {
@@ -24,6 +15,26 @@ export async function POST(req: Request) {
       postId: string;
       action: 'LIKE' | 'DISLIKE';
     } = body;
+
+    if (action === 'LIKE' && postId) {
+      const supabaseResult = await toggleSupabaseLike(postId);
+      if (supabaseResult) {
+        return NextResponse.json({
+          success: true,
+          liked: supabaseResult.liked,
+        });
+      }
+    }
+
+    const { userId } = await auth();
+    const user = await currentUser();
+
+    if (!userId || !user) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
 
     const actor = await upsertCurrentUser(userId, user);
     const post = await prisma.post.findUnique({

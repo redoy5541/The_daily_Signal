@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useState } from 'react';
 import type { RefObject } from 'react';
 
 import { Avatar } from '@/components/layout/Avatar';
@@ -61,6 +62,9 @@ export function Composer({
   onPublish,
   onProfilePhotoClick,
 }: ComposerProps) {
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const emojis = ['✨', '🔥', '💙', '🎧', '📸', '🚀', '🌙', '⚡'];
+
   return (
     <div className="mb-4 rounded-[24px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] p-4 shadow-[var(--evry-glow-soft)] backdrop-blur-xl transition-all duration-200">
       <div className="mb-3 flex items-center gap-3">
@@ -105,7 +109,32 @@ export function Composer({
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setEmojiOpen((value) => !value)}
+          className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-white/60 transition hover:border-cyan-400/30 hover:text-white"
+        >
+          Emoji
+        </button>
       </div>
+
+      {emojiOpen && (
+        <div className="mt-3 flex flex-wrap gap-2 rounded-[18px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-input))] p-3">
+          {emojis.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => {
+                onDraftChange(`${draft}${draft ? ' ' : ''}${emoji}`);
+                setEmojiOpen(false);
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] text-lg transition hover:scale-105"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
 
       {uploadingMedia && (
         <div className="mt-3 rounded-full border border-cyan-300/20 bg-cyan-500/5 px-4 py-2 text-sm font-black uppercase tracking-[0.25em] text-cyan-200">

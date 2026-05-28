@@ -8,12 +8,14 @@ type StoryBarProps = {
   storyUsers: StoryUser[];
   storiesRef: RefObject<HTMLDivElement | null>;
   onScrollStories: (direction: 'left' | 'right') => void;
+  onOpenStory: (index: number) => void;
 };
 
 export function StoryBar({
   storyUsers,
   storiesRef,
   onScrollStories,
+  onOpenStory,
 }: StoryBarProps) {
   return (
     <section
@@ -30,7 +32,12 @@ export function StoryBar({
           </p>
         ) : (
           storyUsers.map((story, index) => (
-            <div key={story.id || story.username || story.name} className="flex min-w-[66px] flex-col items-center text-center">
+            <button
+              type="button"
+              key={story.id || story.username || story.name}
+              onClick={() => onOpenStory(index)}
+              className="flex min-w-[66px] flex-col items-center text-center transition hover:-translate-y-0.5"
+            >
               <div
                 className={`relative rounded-full p-[2px] ${
                   index === 0
@@ -55,7 +62,7 @@ export function StoryBar({
               <p className="mt-2 max-w-[72px] truncate text-[11px] font-semibold text-white/70">
                 {index === 0 ? 'Your Story' : story.name}
               </p>
-            </div>
+            </button>
           ))
         )}
       </div>

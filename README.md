@@ -1,4 +1,6 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EVRY
+
+EVRY is a futuristic social platform built with Next.js, TypeScript, Tailwind, Clerk/Prisma, and a Supabase backend foundation.
 
 ## Getting Started
 
@@ -15,6 +17,27 @@ bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+## Backend Setup
+
+Supabase setup instructions live in:
+
+```text
+docs/SUPABASE_BACKEND_SETUP.md
+```
+
+The production backend foundation includes:
+
+- Supabase Auth helpers
+- Email login/signup helpers
+- Google/GitHub OAuth placeholders
+- Session callback route at `/auth/callback`
+- Social schema migration
+- RLS policies
+- Storage bucket policies
+- Realtime channel helpers
+
+Copy `.env.example` to `.env.local` and fill in the Supabase values before using the Supabase helpers.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 

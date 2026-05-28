@@ -1,5 +1,3 @@
-import type { User } from '@clerk/nextjs/server';
-
 import { prisma } from '@/lib/prisma';
 import { createNotification } from '@/lib/server/notifications';
 
@@ -7,24 +5,58 @@ function normalizeUsername(value: string) {
   return value.trim().replace(/^@/, '').toLowerCase();
 }
 
-export function getUserIdentity(user: User) {
+type AuthUser = {
+  id: string;
+  username?: string | null;
+  email?: string | null;
+  firstName?: string | null;
+  imageUrl?: string | null;
+  user_metadata?: Record<string, unknown>;
+  emailAddresses?: Array<{ emailAddress?: string | null }>;
+};
+
+function getMetadataValue(user: AuthUser, keys: string[]) {
+  if (!user.user_metadata) return undefined;
+  for (const key of keys) {
+    const value = user.user_metadata[key];
+    if (typeof value === 'string' && value.trim().length > 0) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+export function getUserIdentity(user: AuthUser) {
   const fallback = user.id.slice(-8).toLowerCase();
   const username = normalizeUsername(
-    user.username || user.emailAddresses[0]?.emailAddress?.split('@')[0] || fallback
+    user.username ||
+      getMetadataValue(user, ['username', 'user_name', 'handle']) ||
+      user.email?.split('@')[0] ||
+      fallback
   );
+
+  const displayName = String(
+    user.firstName ||
+      user.username ||
+      getMetadataValue(user, ['full_name', 'name', 'display_name']) ||
+      user.email ||
+      fallback
+  ).trim() || 'EVRY User';
+
+  const avatarUrl = String(
+    user.imageUrl ||
+      getMetadataValue(user, ['avatar_url', 'avatarUrl']) ||
+      ''
+  ).trim() || null;
 
   return {
     username,
-    displayName:
-      user.firstName ||
-      user.username ||
-      user.emailAddresses[0]?.emailAddress ||
-      'EVRY User',
-    avatarUrl: user.imageUrl || null,
+    displayName,
+    avatarUrl,
   };
 }
 
-export async function upsertCurrentUser(userId: string, user: User) {
+export async function upsertCurrentUser(userId: string, user: AuthUser) {
   const identity = getUserIdentity(user);
 
   return prisma.user.upsert({

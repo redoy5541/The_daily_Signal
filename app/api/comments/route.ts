@@ -3,24 +3,12 @@ import { auth, currentUser } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { createNotification, upsertCurrentUser } from '@/lib/server/profile';
 import { checkRateLimit } from '@/lib/server/rate-limit';
+import { createSupabaseComment } from '@/lib/server/supabase-posts';
 
 const allowedCommentTypes = new Set(['TEXT', 'VOICE']);
 
 export async function POST(request: Request) {
   try {
-    const { userId } = await auth();
-    const user = await currentUser();
-
-    if (!userId || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!checkRateLimit(`comment:${userId}`, { limit: 60, windowMs: 60_000 })) {
-      return NextResponse.json({ error: 'Too many comments' }, { status: 429 });
-    }
-
-    const actor = await upsertCurrentUser(userId, user);
-
     const body = await request.json();
 
     const postId = String(body.postId || '');
@@ -51,6 +39,30 @@ export async function POST(request: Request) {
     if (voiceUrl && (voiceUrl.startsWith('data:') || voiceUrl.startsWith('blob:') || voiceUrl.length > 2048)) {
       return NextResponse.json({ error: 'Voice comment must be a secure hosted URL' }, { status: 400 });
     }
+
+    const supabaseComment = await createSupabaseComment({
+      postId,
+      parentId,
+      content,
+      voiceUrl,
+    });
+
+    if (supabaseComment) {
+      return NextResponse.json(supabaseComment, { status: 201 });
+    }
+
+    const { userId } = await auth();
+    const user = await currentUser();
+
+    if (!userId || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!checkRateLimit(`comment:${userId}`, { limit: 60, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many comments' }, { status: 429 });
+    }
+
+    const actor = await upsertCurrentUser(userId, user);
 
     const post = await prisma.post.findFirst({
       where: {

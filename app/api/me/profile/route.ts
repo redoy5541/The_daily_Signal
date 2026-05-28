@@ -43,7 +43,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Too many profile updates' }, { status: 429 });
     }
 
-    const profile = await upsertCurrentUser(userId, user);
+    const profile = await upsertCurrentUser(user.id, user);
     const body = await request.json();
     const avatarUrl = body.avatarUrl === undefined ? undefined : body.avatarUrl;
     const coverUrl = body.coverUrl === undefined ? undefined : body.coverUrl;

@@ -8,8 +8,8 @@ import type { RefObject } from 'react';
 import { Composer } from '@/components/feed/Composer';
 import { FeedList } from '@/components/feed/FeedList';
 import { StoryBar } from '@/components/feed/StoryBar';
-import { Avatar } from '@/components/layout/Avatar';
 import { MessagesPanel } from '@/components/messages/MessagesPanel';
+import type { NotificationItem } from '@/lib/api/notifications';
 import { evryTheme } from '@/lib/theme';
 import type {
   ChatMessage,
@@ -25,6 +25,7 @@ import type {
 type FeedProps = {
   mobileTab: MobileTab;
   accountResults: Friend[];
+  postSearchResults: Post[];
   accountSearchActive: boolean;
   accountSearchLoading: boolean;
   userId?: string;
@@ -36,11 +37,13 @@ type FeedProps = {
   storiesRef: RefObject<HTMLDivElement | null>;
   friends: Friend[];
   userResults: Friend[];
-  friendNameDraft: string;
-  friendUsernameDraft: string;
   activeChat: Friend | null;
   chatMessages: ChatMessage[];
   chatDraft: string;
+  notifications: NotificationItem[];
+  unreadCount: number;
+  notificationsLoading: boolean;
+  bookmarkedPosts: Post[];
   profilePosts: Post[];
   postsLoading: boolean;
   postsError: boolean;
@@ -76,15 +79,14 @@ type FeedProps = {
   onProfilePhotoClick: () => void;
   onCoverPhotoClick: () => void;
   onScrollStories: (direction: 'left' | 'right') => void;
+  onOpenStory: (index: number) => void;
   getTimeLeft: (expiresAt: string, archived: boolean) => string;
   loadMoreRef: RefObject<HTMLDivElement | null>;
-  onFriendNameDraftChange: (value: string) => void;
-  onFriendUsernameDraftChange: (value: string) => void;
-  onCreateFriend: () => void;
   onFollowUser: (friend: Friend) => void;
   onActiveChatChange: (friend: Friend) => void;
   onChatDraftChange: (value: string) => void;
   onSendMessage: () => void;
+  onMarkNotificationsRead: () => void;
   onDraftChange: (value: string) => void;
   onModeChange: (mode: ComposerMode) => void;
   onVisibilityChange: (visibility: Visibility) => void;
@@ -126,6 +128,7 @@ type FeedProps = {
 export function Feed({
   mobileTab,
   accountResults,
+  postSearchResults,
   accountSearchActive,
   accountSearchLoading,
   userId,
@@ -137,11 +140,13 @@ export function Feed({
   storiesRef,
   friends,
   userResults,
-  friendNameDraft,
-  friendUsernameDraft,
   activeChat,
   chatMessages,
   chatDraft,
+  notifications,
+  unreadCount,
+  notificationsLoading,
+  bookmarkedPosts,
   profilePosts,
   postsLoading,
   postsError,
@@ -178,14 +183,13 @@ export function Feed({
   onProfilePhotoClick,
   onCoverPhotoClick,
   onScrollStories,
+  onOpenStory,
   loadMoreRef,
-  onFriendNameDraftChange,
-  onFriendUsernameDraftChange,
-  onCreateFriend,
   onFollowUser,
   onActiveChatChange,
   onChatDraftChange,
   onSendMessage,
+  onMarkNotificationsRead,
   onDraftChange,
   onModeChange,
   onVisibilityChange,
@@ -223,6 +227,9 @@ export function Feed({
   onCancelCommentEdit,
   onDeleteComment,
 }: FeedProps) {
+  const archivedPosts = bookmarkedPosts;
+  const recentPublicPosts = rankedPosts.filter((post) => !post.archived).slice(0, 6);
+
   return (
     <motion.section
       className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-3 [scrollbar-width:none] sm:px-4 lg:px-0 lg:pb-4 lg:pt-0 xl:pr-1"
@@ -237,6 +244,7 @@ export function Feed({
               storyUsers={storyUsers}
               storiesRef={storiesRef}
               onScrollStories={onScrollStories}
+              onOpenStory={onOpenStory}
             />
             <div className="mb-4 flex gap-2 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-1 [scrollbar-width:none] md:bg-transparent md:border-0 md:p-0">
               {[
@@ -262,7 +270,7 @@ export function Feed({
           </>
         )}
 
-        {accountSearchActive && (
+        {accountSearchActive && (mobileTab === 'HOME' || mobileTab === 'EXPLORE') && (
           <section className={`${evryTheme.panel} mb-5 rounded-[28px] p-5`}>
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
@@ -309,12 +317,213 @@ export function Feed({
           </section>
         )}
 
+        {mobileTab === 'EXPLORE' && (
+          <div className="space-y-5">
+            <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+              <p className="text-xs font-black uppercase tracking-[0.35em] text-fuchsia-500">
+                Explore
+              </p>
+              <h2 className="mt-2 text-3xl font-black text-[rgb(var(--evry-text))]">
+                Discover EVRY
+              </h2>
+              <p className="mt-2 text-sm font-semibold text-[rgb(var(--evry-muted))]">
+                Search real accounts from the top bar, follow creators, and browse recent public pulses.
+              </p>
+            </section>
+
+            <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+              <h3 className="text-xl font-black text-[rgb(var(--evry-text))]">Accounts</h3>
+              {userResults.length === 0 ? (
+                <p className="mt-3 text-sm text-[rgb(var(--evry-muted))]">
+                  No EVRY accounts to suggest yet.
+                </p>
+              ) : (
+                <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                  {userResults.slice(0, 8).map((friend) => {
+                    const isFollowing = friends.some((item) => item.username === friend.username);
+
+                    return (
+                      <div key={friend.username} className="flex min-w-0 items-center gap-3 overflow-hidden rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-4">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
+                          {friend.avatar}
+                        </div>
+                        <div className="min-w-0 flex-1 overflow-hidden">
+                          <p className="truncate font-black">{friend.name}</p>
+                          <p className="truncate text-sm text-[rgb(var(--evry-muted))]">
+                            @{friend.username}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => onFollowUser(friend)}
+                          disabled={isFollowing}
+                          className={`${evryTheme.pill} shrink-0 px-4 py-2 text-xs font-black disabled:opacity-50`}
+                        >
+                          {isFollowing ? 'Added' : 'Follow'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+              <h3 className="text-xl font-black text-[rgb(var(--evry-text))]">Recent public posts</h3>
+              {(accountSearchActive ? postSearchResults : recentPublicPosts).length === 0 ? (
+                <p className="mt-3 text-sm text-[rgb(var(--evry-muted))]">
+                  Public posts will appear here when EVRY has more activity.
+                </p>
+              ) : (
+                <div className="mt-5 space-y-3">
+                  {(accountSearchActive ? postSearchResults : recentPublicPosts).map((post) => (
+                    <button
+                      key={post.id}
+                      onClick={() => onMobileTabChange('HOME')}
+                      className="block w-full min-w-0 overflow-hidden rounded-[20px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-4 text-left transition hover:border-cyan-300/30"
+                    >
+                      <p className="truncate text-sm font-black text-[rgb(var(--evry-text))]">
+                        {post.authorName}
+                      </p>
+                      <p className="mt-2 line-clamp-2 text-sm text-[rgb(var(--evry-muted))]">
+                        {post.content || `${post.type.toLowerCase()} pulse`}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {mobileTab === 'NOTIFICATIONS' && (
+          <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.35em] text-fuchsia-500">
+                  Activity
+                </p>
+                <h2 className="mt-2 text-3xl font-black text-[rgb(var(--evry-text))]">
+                  Notifications
+                </h2>
+              </div>
+              <button
+                onClick={onMarkNotificationsRead}
+                className={`${evryTheme.pill} px-4 py-2 text-xs font-black`}
+              >
+                Mark all read
+              </button>
+            </div>
+
+            <div className="mt-6 space-y-3">
+              {notificationsLoading ? (
+                Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-20 animate-pulse rounded-[22px] bg-[rgb(var(--evry-surface-strong))]" />
+                ))
+              ) : notifications.length === 0 ? (
+                <div className="rounded-[24px] border border-dashed border-[rgb(var(--evry-border))] p-6 text-center">
+                  <p className="text-lg font-black text-[rgb(var(--evry-text))]">
+                    No notifications yet
+                  </p>
+                  <p className="mt-2 text-sm text-[rgb(var(--evry-muted))]">
+                    Likes, comments, follows, and replies will show up here.
+                  </p>
+                </div>
+              ) : (
+                notifications.map((notification) => (
+                  <div
+                    key={notification.id}
+                    className={`min-w-0 overflow-hidden rounded-[22px] border p-4 ${
+                      notification.read
+                        ? 'border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)]'
+                        : 'border-fuchsia-400/30 bg-fuchsia-500/10'
+                    }`}
+                  >
+                    <p className="truncate text-sm font-black text-[rgb(var(--evry-text))]">
+                      {notification.text}
+                    </p>
+                    <p className="mt-2 truncate text-xs text-[rgb(var(--evry-muted))]">
+                      {notification.type}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {unreadCount > 0 && (
+              <p className="mt-4 text-xs font-black uppercase tracking-[0.28em] text-fuchsia-500">
+                {unreadCount} unread
+              </p>
+            )}
+          </section>
+        )}
+
+        {mobileTab === 'BOOKMARKS' && (
+          <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+            <p className="text-xs font-black uppercase tracking-[0.35em] text-fuchsia-500">
+              Saved
+            </p>
+            <h2 className="mt-2 text-3xl font-black text-[rgb(var(--evry-text))]">
+              Bookmarks
+            </h2>
+            {archivedPosts.length === 0 ? (
+              <div className="mt-6 rounded-[24px] border border-dashed border-[rgb(var(--evry-border))] p-6 text-center">
+                <p className="text-lg font-black text-[rgb(var(--evry-text))]">
+                  No saved pulses yet
+                </p>
+                <p className="mt-2 text-sm text-[rgb(var(--evry-muted))]">
+                  Archive a post from the feed to keep it here.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 space-y-3">
+                {archivedPosts.map((post) => (
+                  <div key={post.id} className="min-w-0 overflow-hidden rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-4">
+                    <p className="truncate text-sm font-black text-[rgb(var(--evry-text))]">
+                      {post.authorName}
+                    </p>
+                    <p className="mt-2 line-clamp-2 text-sm text-[rgb(var(--evry-muted))]">
+                      {post.content || `${post.type.toLowerCase()} pulse`}
+                    </p>
+                    <button
+                      onClick={() => onArchivePost(post.id)}
+                      className={`${evryTheme.pill} mt-4 px-4 py-2 text-xs font-black`}
+                    >
+                      Remove bookmark
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {mobileTab === 'MORE' && (
+          <section className={`${evryTheme.card} rounded-[28px] p-6`}>
+            <p className="text-xs font-black uppercase tracking-[0.35em] text-fuchsia-500">
+              EVRY
+            </p>
+            <h2 className="mt-2 text-3xl font-black text-[rgb(var(--evry-text))]">
+              More
+            </h2>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {['Settings', 'Privacy', 'Help', 'About EVRY'].map((item) => (
+                <button
+                  key={item}
+                  className={`${evryTheme.pill} rounded-[20px] px-4 py-4 text-left text-sm font-black`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {mobileTab === 'PROFILE' && (
           <div className="space-y-6">
             <section className={`${evryTheme.card} overflow-hidden rounded-[28px]`}>
               <button
                 onClick={onCoverPhotoClick}
-                className="relative block h-56 w-full overflow-hidden bg-gradient-to-br from-fuchsia-500 via-blue-500 to-black text-left"
+                className="relative block h-[260px] w-full overflow-hidden rounded-t-[28px] bg-gradient-to-br from-fuchsia-500 via-blue-500 to-black text-left sm:h-[300px] lg:h-[320px]"
               >
                 {coverPreview ? (
                   <Image
@@ -332,31 +541,51 @@ export function Feed({
                 )}
               </button>
 
-              <div className="p-6">
-                <div className="-mt-16 flex flex-wrap items-end gap-4">
-                  <Avatar
-                    profilePreview={profilePreview}
+              <div className="relative px-5 pb-6 pt-[74px] sm:px-8 sm:pb-8 sm:pt-[90px]">
+                <div className="absolute left-1/2 top-0 z-10 flex -translate-x-1/2 -translate-y-1/2">
+                  <button
+                    type="button"
                     onClick={onProfilePhotoClick}
-                    size="lg"
-                  />
-                  <div className="pb-2">
-                    <h2 className="text-3xl font-black text-[rgb(var(--evry-text))]">{displayName}</h2>
-                    <p className="text-sm text-[rgb(var(--evry-muted))]">
-                      @{username || 'evry'} · posts expire after 24 hours
-                    </p>
-                  </div>
+                    className="h-[112px] w-[112px] overflow-hidden rounded-full border-4 border-[rgb(var(--evry-card))] bg-[rgb(var(--evry-surface))] text-5xl font-black text-[rgb(var(--evry-text))] shadow-[0_0_28px_rgba(34,211,238,0.22)] ring-2 ring-cyan-300/30 transition hover:scale-[1.02] sm:h-[150px] sm:w-[150px] sm:text-6xl"
+                    aria-label="Change profile photo"
+                  >
+                    {profilePreview ? (
+                      <Image
+                        src={profilePreview}
+                        alt="Profile"
+                        width={180}
+                        height={180}
+                        unoptimized
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      'E'
+                    )}
+                  </button>
                 </div>
 
-                <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                <div className="mx-auto max-w-xl min-w-0 overflow-hidden text-center">
+                  <h2 className="truncate text-3xl font-black text-[rgb(var(--evry-text))] sm:text-4xl">
+                    {displayName}
+                  </h2>
+                  <p className="mt-2 truncate text-sm font-semibold text-[rgb(var(--evry-muted))]">
+                    @{username || 'evry'}
+                  </p>
+                  <p className="mx-auto mt-3 max-w-md break-words text-sm leading-relaxed text-[rgb(var(--evry-muted))]">
+                    Posts expire after 24 hours. Add a bio soon to make this profile feel more like you.
+                  </p>
+                </div>
+
+                <div className="mx-auto mt-6 grid max-w-2xl gap-3 sm:grid-cols-3">
                   <button
                     onClick={onProfilePhotoClick}
-                    className={`${evryTheme.pill} rounded-[22px] px-4 py-3 text-sm font-black`}
+                    className={`${evryTheme.pill} min-w-0 truncate rounded-[22px] px-4 py-3 text-sm font-black`}
                   >
                     Change profile photo
                   </button>
                   <button
                     onClick={onCoverPhotoClick}
-                    className={`${evryTheme.pill} rounded-[22px] px-4 py-3 text-sm font-black`}
+                    className={`${evryTheme.pill} min-w-0 truncate rounded-[22px] px-4 py-3 text-sm font-black`}
                   >
                     Change cover
                   </button>
@@ -365,7 +594,7 @@ export function Feed({
                       onMobileTabChange('CREATE');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className={`${evryTheme.neonButton} rounded-[18px] px-4 py-3 text-sm font-black`}
+                    className={`${evryTheme.neonButton} min-w-0 truncate rounded-[18px] px-4 py-3 text-sm font-black`}
                   >
                     Create pulse
                   </button>
@@ -374,7 +603,7 @@ export function Feed({
             </section>
 
             <section className={`${evryTheme.card} rounded-[28px] p-6`}>
-              <h3 className="text-2xl font-black text-[rgb(var(--evry-text))]">Friends</h3>
+              <h3 className="truncate text-2xl font-black text-[rgb(var(--evry-text))]">Friends</h3>
               {friends.length === 0 ? (
                 <p className="mt-3 text-sm text-[rgb(var(--evry-muted))]">
                   Add friends to show them on your profile.
@@ -382,13 +611,13 @@ export function Feed({
               ) : (
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   {friends.map((friend) => (
-                    <div key={friend.username} className="flex items-center gap-3 rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-3">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
+                    <div key={friend.username} className="flex min-w-0 items-center gap-3 overflow-hidden rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
                         {friend.avatar}
                       </div>
-                      <div>
-                        <p className="font-black">{friend.name}</p>
-                        <p className="text-xs text-white/45">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <p className="truncate font-black">{friend.name}</p>
+                        <p className="truncate text-xs text-[rgb(var(--evry-muted))]">
                           @{friend.username}
                         </p>
                       </div>
@@ -399,7 +628,7 @@ export function Feed({
             </section>
 
             <section className={`${evryTheme.card} rounded-[28px] p-6`}>
-              <h3 className="text-2xl font-black text-[rgb(var(--evry-text))]">Your 24 hour posts</h3>
+              <h3 className="truncate text-2xl font-black text-[rgb(var(--evry-text))]">Your 24 hour posts</h3>
               {profilePosts.length === 0 ? (
                 <p className="mt-3 text-sm text-[rgb(var(--evry-muted))]">
                   You have no active profile posts yet.
@@ -407,7 +636,7 @@ export function Feed({
               ) : (
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   {profilePosts.map((post) => (
-                    <article key={post.id} className="overflow-hidden rounded-[20px] bg-[#081025]/90">
+                    <article key={post.id} className="min-w-0 overflow-hidden rounded-[20px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)]">
                       {post.imageUrl && (
                         post.type === 'VIDEO' || post.imageUrl.startsWith('data:video') ? (
                           <video src={post.imageUrl} controls className="h-48 w-full object-cover" />
@@ -428,8 +657,8 @@ export function Feed({
                           </div>
                         )
                       )}
-                      <div className="p-4">
-                        <p className="whitespace-pre-wrap text-sm font-semibold">{post.content}</p>
+                      <div className="min-w-0 overflow-hidden p-4">
+                        <p className="line-clamp-4 break-words text-sm font-semibold text-[rgb(var(--evry-text))]">{post.content}</p>
                         <p className="mt-3 text-xs font-black text-fuchsia-500">
                           {getTimeLeft(post.expiresAt, post.archived)}
                         </p>
@@ -453,81 +682,6 @@ export function Feed({
             onChatDraftChange={onChatDraftChange}
             onSendMessage={onSendMessage}
           />
-        )}
-
-        {mobileTab === 'FRIENDS' && (
-          <section className={`${evryTheme.card} rounded-[28px] p-6`}>
-            <h2 className="text-3xl font-black text-[rgb(var(--evry-text))]">Friends</h2>
-            <div className="mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-              <input
-                value={friendNameDraft}
-                onChange={(e) => onFriendNameDraftChange(e.target.value)}
-                placeholder="Friend name"
-                className={`${evryTheme.input} rounded-full px-4 py-3 text-sm`}
-              />
-              <input
-                value={friendUsernameDraft}
-                onChange={(e) => onFriendUsernameDraftChange(e.target.value)}
-                placeholder="@username"
-                className={`${evryTheme.input} rounded-full px-4 py-3 text-sm`}
-              />
-              <button
-                onClick={onCreateFriend}
-                className={`${evryTheme.neonButton} px-5 py-3 text-sm font-black`}
-              >
-                Add friend
-              </button>
-            </div>
-
-            {userResults.length > 0 && (
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {userResults.map((friend) => {
-                  const isFollowing = friends.some((item) => item.username === friend.username);
-
-                  return (
-                    <div key={friend.username} className="flex items-center gap-3 rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-4">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
-                        {friend.avatar}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-black">{friend.name}</p>
-                        <p className="truncate text-sm text-[rgb(var(--evry-muted))]">
-                          @{friend.username}
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => onFollowUser(friend)}
-                        disabled={isFollowing}
-                        className={`${evryTheme.pill} px-4 py-2 text-xs font-black disabled:opacity-50`}
-                      >
-                        {isFollowing ? 'Added' : 'Follow'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {friends.length === 0 ? (
-                <p className="text-sm text-[rgb(var(--evry-muted))]">
-                  No friends yet.
-                </p>
-              ) : (
-                friends.map((friend) => (
-                  <div key={friend.username} className="flex items-center gap-3 rounded-[22px] border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface)/0.48)] p-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-blue-500 font-black text-white">
-                      {friend.avatar}
-                    </div>
-                    <div>
-                      <p className="font-black">{friend.name}</p>
-                      <p className="text-sm text-[rgb(var(--evry-muted))]">@{friend.username}</p>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
         )}
 
         {(mobileTab === 'HOME' || mobileTab === 'CREATE') && (

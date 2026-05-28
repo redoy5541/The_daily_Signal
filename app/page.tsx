@@ -3,12 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import {
-  SignInButton,
-  SignUpButton,
-  UserButton,
-  useAuth,
-} from '@clerk/nextjs';
+import { useSupabaseAuth } from '@/lib/supabase/useAuth';
 
 type HeroMode = 'connect' | 'create' | 'become';
 
@@ -61,7 +56,7 @@ function FeatureCard({
 }
 
 export default function LandingPage() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn } = useSupabaseAuth();
   const [activeHero, setActiveHero] = useState<HeroMode>('connect');
   const active = heroContent[activeHero];
 
@@ -89,21 +84,28 @@ export default function LandingPage() {
                   >
                     Enter EVRY
                   </Link>
-                  <UserButton />
+                  <Link
+                    href="/home"
+                    className="rounded-full border border-black/10 bg-white/70 px-7 py-3 text-sm font-black text-black transition hover:scale-105 hover:border-fuchsia-500/50 hover:bg-fuchsia-500/10 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                  >
+                    Profile
+                  </Link>
                 </>
               ) : (
                 <>
-                  <SignInButton mode="modal" forceRedirectUrl="/home">
-                    <button className="rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400 px-7 py-3 text-sm font-black text-white transition hover:scale-105 hover:shadow-[0_0_40px_rgba(217,70,239,0.35)]">
-                      Login
-                    </button>
-                  </SignInButton>
+                  <Link
+                    href="/auth/login"
+                    className="rounded-full bg-gradient-to-r from-fuchsia-500 to-cyan-400 px-7 py-3 text-sm font-black text-white transition hover:scale-105 hover:shadow-[0_0_40px_rgba(217,70,239,0.35)]"
+                  >
+                    Login
+                  </Link>
 
-                  <SignUpButton mode="modal" forceRedirectUrl="/home">
-                    <button className="rounded-full border border-black/10 bg-white/70 px-7 py-3 text-sm font-black text-black transition hover:scale-105 hover:border-fuchsia-500/50 hover:bg-fuchsia-500/10 dark:border-white/10 dark:bg-white/[0.06] dark:text-white">
-                      Create Account
-                    </button>
-                  </SignUpButton>
+                  <Link
+                    href="/auth/signup"
+                    className="rounded-full border border-black/10 bg-white/70 px-7 py-3 text-sm font-black text-black transition hover:scale-105 hover:border-fuchsia-500/50 hover:bg-fuchsia-500/10 dark:border-white/10 dark:bg-white/[0.06] dark:text-white"
+                  >
+                    Create Account
+                  </Link>
                 </>
               )}
             </div>

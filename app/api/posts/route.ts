@@ -2,11 +2,32 @@ import { NextResponse } from 'next/server';
 import { auth, currentUser } from '@clerk/nextjs/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { upsertCurrentUser } from '@/lib/server/profile';
+import { getUserIdentity, upsertCurrentUser } from '@/lib/server/profile';
 import { checkRateLimit } from '@/lib/server/rate-limit';
+import {
+  createSupabasePost,
+  listSupabasePosts,
+} from '@/lib/server/supabase-posts';
 
 export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const limit = Math.min(Math.max(Number(searchParams.get('limit') || 12), 1), 50);
+    const cursor = searchParams.get('cursor');
+    const feed = (searchParams.get('feed') || 'EVERYONE') as 'EVERYONE' | 'FOLLOWING';
+    const search = (searchParams.get('search') || '').trim();
+
+    const supabasePage = await listSupabasePosts({
+      cursor,
+      feed,
+      search,
+      limit,
+    });
+
+    if (supabasePage) {
+      return NextResponse.json(supabasePage);
+    }
+
     const { userId } = await auth();
 
     if (!userId) {
@@ -14,11 +35,6 @@ export async function GET(request: Request) {
     }
 
     const now = new Date();
-    const { searchParams } = new URL(request.url);
-    const limit = Math.min(Math.max(Number(searchParams.get('limit') || 12), 1), 50);
-    const cursor = searchParams.get('cursor');
-    const feed = (searchParams.get('feed') || 'EVERYONE') as 'EVERYONE' | 'FOLLOWING';
-    const search = (searchParams.get('search') || '').trim();
     const cursorDate = cursor ? new Date(cursor) : null;
     const cursorIsDate = Boolean(cursorDate && !Number.isNaN(cursorDate.getTime()));
 
@@ -147,19 +163,6 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { userId } = await auth();
-    const user = await currentUser();
-
-    if (!userId || !user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!checkRateLimit(`post:${userId}`, { limit: 30, windowMs: 60_000 })) {
-      return NextResponse.json({ error: 'Too many posts' }, { status: 429 });
-    }
-
-    await upsertCurrentUser(userId, user);
-
     const body = await request.json();
 
     const content = String(body.content || '').trim();
@@ -199,18 +202,40 @@ export async function POST(request: Request) {
       );
     }
 
+    const supabasePost = await createSupabasePost({
+      content,
+      imageUrl,
+      type,
+      visibility,
+    });
+
+    if (supabasePost) {
+      return NextResponse.json(supabasePost, { status: 201 });
+    }
+
+    const { userId } = await auth();
+    const user = await currentUser();
+
+    if (!userId || !user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!checkRateLimit(`post:${userId}`, { limit: 30, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many posts' }, { status: 429 });
+    }
+
+    await upsertCurrentUser(userId, user);
+
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24);
+
+    const identity = getUserIdentity(user);
 
     const post = await prisma.post.create({
       data: {
         clerkUserId: userId,
-        authorName:
-          user.firstName ||
-          user.username ||
-          user.emailAddresses[0]?.emailAddress ||
-          'EVRY User',
-        authorUsername: user.username || null,
+        authorName: identity.displayName,
+        authorUsername: identity.username || null,
         content,
         imageUrl,
         type,

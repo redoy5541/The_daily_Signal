@@ -1,7 +1,5 @@
 'use client';
 
-import { UserButton } from '@clerk/nextjs';
-
 import { Avatar } from '@/components/layout/Avatar';
 import type { MobileTab } from '@/types/social';
 
@@ -29,12 +27,12 @@ export function Sidebar({
       <nav className="space-y-3">
         {[
           ['⌂', 'Home', '24h feed', 'HOME', ''],
-          ['⌕', 'Explore', 'Discover', 'HOME', ''],
-          ['♢', 'Notifications', 'Live activity', 'HOME', unreadCount ? String(unreadCount) : ''],
+          ['⌕', 'Explore', 'Discover', 'EXPLORE', ''],
+          ['♢', 'Notifications', 'Live activity', 'NOTIFICATIONS', unreadCount ? String(unreadCount) : ''],
           ['◌', 'Messages', 'Friend chats', 'MESSAGES', ''],
-          ['▱', 'Bookmarks', 'Saved pulses', 'HOME', ''],
+          ['▱', 'Bookmarks', 'Saved pulses', 'BOOKMARKS', ''],
           ['♙', 'Profile', 'Your space', 'PROFILE', ''],
-          ['•••', 'More', 'Settings', 'FRIENDS', ''],
+          ['•••', 'More', 'Settings', 'MORE', ''],
         ].map(([icon, label, sub, tab, badge]) => (
           <button
             key={label}
@@ -95,9 +93,6 @@ export function Sidebar({
             <p className="text-xs uppercase tracking-[0.35em] text-emerald-300/70">
               active now
             </p>
-          </div>
-          <div className="ml-auto">
-            <UserButton />
           </div>
         </div>
         <button

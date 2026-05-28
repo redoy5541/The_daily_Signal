@@ -4,5 +4,13 @@ export type ToastMessage = {
   text: string;
 };
 
-export type MobileTab = 'HOME' | 'FRIENDS' | 'CREATE' | 'MESSAGES' | 'PROFILE';
+export type MobileTab =
+  | 'HOME'
+  | 'EXPLORE'
+  | 'NOTIFICATIONS'
+  | 'MESSAGES'
+  | 'BOOKMARKS'
+  | 'PROFILE'
+  | 'MORE'
+  | 'CREATE';
 export type ThemeMode = 'light' | 'dark' | 'system';

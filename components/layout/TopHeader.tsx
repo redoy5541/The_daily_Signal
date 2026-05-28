@@ -1,7 +1,5 @@
 'use client';
 
-import { UserButton } from '@clerk/nextjs';
-
 import { Avatar } from '@/components/layout/Avatar';
 import type { ThemeMode } from '@/types/social';
 
@@ -13,6 +11,7 @@ type TopHeaderProps = {
   themeMode: ThemeMode;
   onSearchQueryChange: (value: string) => void;
   onCreateClick: () => void;
+  onNotificationsClick: () => void;
   onProfilePhotoClick: () => void;
   onThemeModeChange: (mode: ThemeMode) => void;
 };
@@ -25,6 +24,7 @@ export function TopHeader({
   themeMode,
   onSearchQueryChange,
   onCreateClick,
+  onNotificationsClick,
   onProfilePhotoClick,
   onThemeModeChange,
 }: TopHeaderProps) {
@@ -87,6 +87,7 @@ export function TopHeader({
             ✎
           </button>
           <button
+            onClick={onNotificationsClick}
             className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] p-0 text-sm text-[rgb(var(--evry-muted))] transition-all duration-200 hover:bg-cyan-400/10 hover:text-[rgb(var(--evry-text))]"
             aria-label="Notifications"
           >
@@ -97,10 +98,13 @@ export function TopHeader({
               </span>
             )}
           </button>
-          <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] py-1 pl-1 pr-3 lg:flex">
+          <div
+            role="button"
+            onClick={onProfilePhotoClick}
+            className="hidden min-w-0 cursor-pointer items-center gap-2 rounded-full border border-[rgb(var(--evry-border))] bg-[rgb(var(--evry-surface))] py-1 pl-1 pr-3 lg:flex"
+          >
             <Avatar profilePreview={profilePreview} onClick={onProfilePhotoClick} size="sm" />
             <span className="max-w-28 truncate text-sm font-black text-[rgb(var(--evry-text))]">{displayName}</span>
-            <UserButton />
           </div>
         </div>
       </div>
