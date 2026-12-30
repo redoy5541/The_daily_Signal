@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { Providers } from "./providers";
+import { site } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "EVRY",
-  description: "The future social experience",
+  title: `${site.name} | Websites for local businesses`,
+  description: "New websites, redesigns and monthly updates for small local businesses.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="bg-[#050816] text-white">
-        <Providers>{children}</Providers>
-      </body>
+    <html lang="en">
+      <body className="bg-[#050816] text-white antialiased">{children}</body>
     </html>
   );
 }
