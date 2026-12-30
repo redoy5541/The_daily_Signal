@@ -137,13 +137,15 @@ export default function Home() {
             <div>
               <h2>Tell us about your business</h2>
               <p className="lead">Share what you need and we will reply with next steps and a quote.</p>
+              <p className="lead">Call or text: <a href={`tel:${site.phoneLink}`}><u>{site.phone}</u></a></p>
+              <p className="lead">Email: <a href={`mailto:${site.email}`}><u>{site.email}</u></a></p>
             </div>
             <ContactForm />
           </div>
         </section>
       </main>
 
-      <footer><div className="wrap">&copy; {new Date().getFullYear()} {site.name}</div></footer>
+      <footer><div className="wrap">&copy; {new Date().getFullYear()} {site.name} · {site.phone} · {site.email}</div></footer>
     </>
   );
 }
