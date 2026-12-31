@@ -12,7 +12,7 @@
 /* EDIT: change these colors to match the restaurant */
 :root{--bg:#f3f5ee;--ink:#1f2a1d;--olive:#3f5233;--ember:#b23a1e;--card:#ffffff;--line:#cfd6c3}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;scroll-padding-top:60px}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Karla,Arial,sans-serif}
 h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.15;margin:0 0 .5em}
 h1{font-size:clamp(2.5rem,8vw,5rem)}
@@ -23,24 +23,28 @@ nav{background:var(--ink);color:#fff;position:sticky;top:0;z-index:2}
 nav .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding-block:14px}
 nav strong{margin-right:auto;font-family:Fraunces,Georgia,serif;font-size:1.2rem}
 nav a{text-decoration:none}
-header{background:var(--olive);color:#fff;padding:90px 0}
+header{background:var(--olive);color:#fff;min-height:calc(100vh - 100px);min-height:calc(100svh - 100px);display:flex;align-items:center;padding:56px 0}
+header>.wrap{width:100%}
+.note{background:#ffe08a;color:#222;text-align:center;padding:8px}
 header p{max-width:34em;font-size:1.2rem}
 .btn{display:inline-block;background:var(--ember);color:#fff;border:0;border-radius:4px;padding:13px 24px;font:700 1rem Karla,Arial,sans-serif;text-decoration:none;cursor:pointer;margin:8px 8px 0 0}
 .btn.alt{background:transparent;border:2px solid #fff}
-section{padding:64px 0;scroll-margin-top:60px}
+section{min-height:calc(100vh - 60px);min-height:calc(100svh - 60px);display:flex;flex-direction:column;justify-content:center;padding:56px 0}
+section>.wrap{width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:40px}
 ul.menu{list-style:none;padding:0;margin:0}
 .menu li{padding:12px 0;border-bottom:1px solid var(--line)}
 .menu b{display:flex;justify-content:space-between;gap:12px}
 .menu small{display:block;opacity:.75;font-size:.95rem}
 .band{background:var(--card)}
+form{max-width:420px}
 label{display:block;font-weight:700;margin-bottom:12px}
 input{display:block;width:100%;padding:11px;margin-top:4px;border:1px solid var(--line);border-radius:4px;font:inherit}
 footer{background:var(--ink);color:#fff;padding:28px 0;text-align:center}
 </style>
 </head>
 <body>
-<div style="background:#ffe08a;color:#222;text-align:center;padding:8px">Demo website. This restaurant is made up. <a href="/">Back</a></div>
+<div class="note">Demo website. This restaurant is made up. <a href="/">Back</a></div>
 
 <nav><div class="wrap">
   <strong>Olive and Ember</strong>
@@ -104,12 +108,12 @@ footer{background:var(--ink);color:#fff;padding:28px 0;text-align:center}
 <section id="book" class="band"><div class="wrap">
   <h2>Book a table</h2>
   <p>This is a demo form. Nothing is sent and no table is booked.</p>
-  <form id="f" style="max-width:420px">
-    <label>Name <input id="name" required></label>
-    <label>Date <input id="date" type="date" required></label>
-    <label>Time <input id="time" type="time" required></label>
-    <label>Guests <input id="guests" type="number" min="1" max="20" value="2" required></label>
-    <label>Phone <input id="phone" type="tel" required></label>
+  <form id="f">
+    <label>Name <input required></label>
+    <label>Date <input type="date" required></label>
+    <label>Time <input type="time" required></label>
+    <label>Guests <input type="number" min="1" max="20" value="2" required></label>
+    <label>Phone <input type="tel" required></label>
     <button class="btn">Try the form</button>
   </form>
 </div></section>
