@@ -6,9 +6,9 @@ export const metadata = pageMeta("Menu", "Starters, mains and desserts from the 
 
 export default function Menu() {
   return (
-    <section>
+    <section className="tone-wine">
       <div className="wrap">
-        <h1>Menu</h1>
+        <h1>The <em>menu</em></h1>
         <p className="lead">Choose a category.</p>
         <MenuList />
       </div>

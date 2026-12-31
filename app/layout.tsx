@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Manrope } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
 import { pageMeta } from "@/lib/meta";
 import { site } from "@/lib/site";
 import "./globals.css";
 
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
-const head = Manrope({ subsets: ["latin"], variable: "--font-head" });
+const head = Fraunces({ subsets: ["latin"], variable: "--font-head" });
 
 export const metadata: Metadata = pageMeta(
   "Websites for businesses",
