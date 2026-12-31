@@ -7,11 +7,14 @@ import "./globals.css";
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
 const head = Fraunces({ subsets: ["latin"], variable: "--font-head" });
 
-export const metadata: Metadata = pageMeta(
+export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  ...pageMeta(
   "Websites for businesses",
-  "We build and redesign websites for businesses, with hosting and monthly updates.",
+  "I build and redesign websites for businesses, with hosting and monthly updates.",
   site.name,
-);
+  ),
+};
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -23,7 +23,7 @@ export default function Home() {
             <Art kind="oven" />
             <span className="preview-bar"><b>OLIVE AND EMBER</b><span>Menu / Gallery / Book</span></span>
             <strong>Ember</strong>
-            <small>Open our restaurant demo →</small>
+            <small>Open the restaurant demo →</small>
           </Link>
           <Link className="preview side right" href="/work">
             <span className="preview-bar"><b>BRIGHT HOME CO.</b><span>Areas / Quote</span></span>
@@ -35,14 +35,14 @@ export default function Home() {
 
       <section className="tone-sand">
         <div className="wrap">
-          <h2>What we build</h2>
+          <h2>What I build</h2>
           <div className="bento">
             <Tile href="/services" tone="ink" size="big" title="New websites" text="A clear site that shows what you do, where you are and how to reach you." action="Explore services">
               <Mock title="Cooked over fire" button="Book a table" color="#4d5a36" rows={[["Margherita", "$15"], ["Tagliatelle", "$19"]]} />
             </Tile>
             <Tile href="/services" tone="terra" size="half" title="Redesigns" text="Replace a hard-to-use site with one that works well on phones." action="How it works" />
-            <Tile href="/pricing" tone="olive" size="half" title="Hosting and updates" text="We keep your site online and make small changes for you." action="See monthly care" />
-            <Tile href="/contact" tone="tangerine" size="wide" title="Tell us about your business" text="Share what you need and we will reply with next steps and a quote." action="Get a quote" />
+            <Tile href="/pricing" tone="olive" size="half" title="Hosting and updates" text="I keep your site online and make small changes for you." action="See monthly care" />
+            <Tile href="/contact" tone="tangerine" size="wide" title="Tell me about your business" text="Share what you need and I will reply with next steps and a quote." action="Get a quote" />
           </div>
         </div>
       </section>
