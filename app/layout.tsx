@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
+import { pageMeta } from "@/lib/meta";
 import { site } from "@/lib/site";
 import "./globals.css";
 
 const body = Inter({ subsets: ["latin"], variable: "--font-body" });
 const head = Manrope({ subsets: ["latin"], variable: "--font-head" });
 
-export const metadata: Metadata = {
-  title: `${site.name} | Websites for businesses`,
-  description: "We build and redesign websites for businesses, with hosting and monthly updates.",
-};
+export const metadata: Metadata = pageMeta(
+  "Websites for businesses",
+  "We build and redesign websites for businesses, with hosting and monthly updates.",
+  site.name,
+);
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${body.variable} ${head.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${body.variable} ${head.variable}`}>
       <body>{children}</body>
     </html>
   );
