@@ -7,27 +7,29 @@ import { industries, steps } from "@/lib/content";
 export default function Home() {
   return (
     <>
-      <section className="hero tone-teal">
-        <div className="wrap hero-grid">
-          <div>
-            <h1>Websites built to <em>bring customers in</em></h1>
-            <p className="lead">We design, build and look after websites for local businesses.</p>
-            <div className="actions">
-              <Link className="btn" href="/contact">Start your website</Link>
-              <Link className="btn outline" href="/work">See the demo</Link>
-            </div>
-          </div>
-          <div className="stage">
-            <span className="tile t1">Mobile friendly</span>
-            <span className="tile t2">Booking forms</span>
-            <span className="tile t3">Menus and prices</span>
-            <span className="tile t4">Maps and hours</span>
-            <Link className="window" href="/demo/restaurant">
-              <span className="bar" aria-hidden="true"><i /><i /><i /></span>
-              <Art kind="pizza" />
-              <span className="caption">Open our restaurant demo →</span>
-            </Link>
-          </div>
+      <section className="showcase">
+        <div className="intro">
+          <h1>A website puts you on the map</h1>
+          <Link className="btn white" href="/contact">Get started</Link>
+          <p>Your quote is confirmed in writing before any work begins.</p>
+        </div>
+        <div className="previews">
+          <Link className="preview side left" href="/work">
+            <span className="preview-bar"><b>SHARP CUTS</b><span>Services / Book</span></span>
+            <strong>Good hair,<br />no rush.</strong>
+            <small>Sample design for a barber</small>
+          </Link>
+          <Link className="preview main" href="/demo/restaurant">
+            <Art kind="oven" />
+            <span className="preview-bar"><b>OLIVE AND EMBER</b><span>Menu / Gallery / Book</span></span>
+            <strong>Ember</strong>
+            <small>Open our restaurant demo →</small>
+          </Link>
+          <Link className="preview side right" href="/work">
+            <span className="preview-bar"><b>BRIGHT HOME CO.</b><span>Areas / Quote</span></span>
+            <strong>A cleaner<br />home.</strong>
+            <small>Sample design for a cleaner</small>
+          </Link>
         </div>
       </section>
 
