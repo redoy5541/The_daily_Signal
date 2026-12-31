@@ -68,9 +68,19 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="tone-teal">
+        <div className="wrap split">
+          <h2>Built by Mehedi Redoy, main developer</h2>
+          <div>
+            <p className="lead">Six years in security, managing identity and access. Your domain stays in your name.</p>
+            <Link className="more" href="/about">About me</Link>
+          </div>
+        </div>
+      </section>
+
       <section className="tone-olive banner">
         <div className="wrap">
-          <h2 className="huge">Ready when you are.</h2>
+          <h2>Ready to start your website?</h2>
           <div className="actions"><Link className="btn" href="/contact">Get a quote</Link></div>
         </div>
       </section>
