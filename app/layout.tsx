@@ -10,9 +10,9 @@ const head = Fraunces({ subsets: ["latin"], variable: "--font-head" });
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   ...pageMeta(
-  "Websites for businesses",
-  "I build and redesign websites for businesses, with hosting and monthly updates.",
-  site.name,
+    "Websites for businesses",
+    "I build and redesign websites for businesses, with hosting and monthly updates.",
+    site.name,
   ),
 };
 
