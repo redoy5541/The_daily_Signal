@@ -12,7 +12,7 @@ export default function Header({ brand, home, links, action }: Props) {
   const close = () => setOpen(false);
 
   return (
-    <header className="top" onKeyDown={(e) => e.key === "Escape" && close()}>
+    <header className={path === "/" ? "top over" : "top"} onKeyDown={(e) => e.key === "Escape" && close()}>
       <nav className="wrap" aria-label="Main">
         <Link className="brand" href={home} onClick={close}>{brand}</Link>
         <button type="button" className="toggle" aria-expanded={open} aria-controls="menu-links" onClick={() => setOpen(!open)}>
