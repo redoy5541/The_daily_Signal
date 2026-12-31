@@ -2,8 +2,8 @@ import { site } from "@/lib/site";
 
 export const services = [
   { title: "New websites", text: "A clear site that shows what you do, where you are and how to reach you.", points: ["Pages planned around your customers", "Works on phones, tablets and computers", "Contact details and map link"] },
-  { title: "Redesigns", text: "Replace an old or hard-to-use site with one that works well on phones.", points: ["We review your current site first", "Your business information is carried over", "Clearer navigation and layout"] },
-  { title: "Hosting and updates", text: "We keep your site online and make small changes when you need them.", points: ["Hosting", "Small monthly updates", "Help when something breaks"] },
+  { title: "Redesigns", text: "Replace an old or hard-to-use site with one that works well on phones.", points: ["I review your current site first", "Your business information is carried over", "Clearer navigation and layout"] },
+  { title: "Hosting and updates", text: "I keep your site online and make small changes when you need them.", points: ["Hosting", "Small monthly updates", "Help when something breaks"] },
 ];
 
 export const industries = [
@@ -13,10 +13,10 @@ export const industries = [
 ];
 
 export const steps = [
-  ["Talk", "You tell us about your business and goals."],
-  ["Design", "We build a first draft for you to review."],
+  ["Talk", "You tell me about your business and goals."],
+  ["Design", "I build a first draft for you to review."],
   ["Refine", "You request changes within the agreed rounds."],
-  ["Launch", "We publish the site on your domain."],
+  ["Launch", "I publish the site on your domain."],
 ];
 
 export const plans = [

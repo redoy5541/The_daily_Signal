@@ -12,7 +12,7 @@ export default function Work() {
       <section className="tone-olive">
         <div className="wrap">
           <h1>See it <em>before</em> you buy it</h1>
-          <p className="lead">Olive and Ember is a made-up restaurant we built to show what your site could do.</p>
+          <p className="lead">Olive and Ember is a made-up restaurant I built to show what your site could do.</p>
           <div className="bento">
             <Tile href="/demo/restaurant" tone="wine" size="big" title="Olive and Ember" text="A complete restaurant demo with several pages." action="Open the demo"><Art kind="oven" /></Tile>
             <Tile href="/demo/restaurant/menu" tone="sand" size="half" title="Menu" text="Category filters and prices." action="View page"><Art kind="pasta" /></Tile>

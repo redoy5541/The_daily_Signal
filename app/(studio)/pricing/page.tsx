@@ -11,7 +11,7 @@ export default function Pricing() {
       <section className="tone-terra">
         <div className="wrap">
           <h1>Honest, <em>simple</em> pricing</h1>
-          <p className="lead">Starting prices. We confirm your quote in writing before any work begins.</p>
+          <p className="lead">Starting prices. I confirm your quote in writing before any work begins.</p>
           <Plans />
         </div>
       </section>
