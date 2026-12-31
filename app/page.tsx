@@ -58,7 +58,11 @@ export default function Home() {
                 <a className="btn ghost" href="#pricing">See pricing</a>
               </div>
             </div>
-            <figure>
+            <figure className="stage">
+              <span className="tile t1">Mobile friendly</span>
+              <span className="tile t2">Booking forms</span>
+              <span className="tile t3">Menus and prices</span>
+              <span className="tile t4">Maps and hours</span>
               <div className="window" aria-hidden="true">
                 <div className="bar"><i /><i /><i /></div>
                 <div className="mock"><strong>Cooked over fire, shared at the table</strong><span>Book a table</span></div>
