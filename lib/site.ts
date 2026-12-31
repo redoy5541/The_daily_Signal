@@ -1,7 +1,7 @@
 // EDIT: your business name, email and prices
 export const site = {
   name: "Web Builders",
-  owner: "Redoy Mehedi",
+  owner: "Mehedi Redoy",
   email: "redoy_mehedi@yahoo.com",
   phone: "(571) 677-2818",
   phoneLink: "+15716772818",

@@ -17,7 +17,7 @@ export default function About() {
         <div className="wrap split">
           <div>
             <h1>Websites from a security engineer</h1>
-            <p className="lead">I’m {site.owner}, the person behind {site.name}.</p>
+            <p className="lead">I’m {site.owner}, main developer at {site.name}.</p>
           </div>
           <div>
             <p className="statement">I have worked as a cybersecurity engineer for the past six years, managing identity and access management: who can sign in to what, and what they are allowed to do.</p>

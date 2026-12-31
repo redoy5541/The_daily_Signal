@@ -70,7 +70,7 @@ export default function Home() {
 
       <section className="tone-teal">
         <div className="wrap split">
-          <h2>Built by a cybersecurity engineer</h2>
+          <h2>Built by Mehedi Redoy, main developer</h2>
           <div>
             <p className="lead">Six years in security, managing identity and access. Your domain stays in your name.</p>
             <Link className="more" href="/about">About me</Link>
