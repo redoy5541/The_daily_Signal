@@ -6,9 +6,9 @@ export const metadata = pageMeta("Gallery", "A look at the oven and the dishes."
 
 export default function GalleryPage() {
   return (
-    <section className="mist">
+    <section className="tone-ink">
       <div className="wrap">
-        <h1>Gallery</h1>
+        <h1>From the <em>oven</em></h1>
         <p className="lead">Select a picture to enlarge it. Illustrations stand in for photos.</p>
         <Gallery />
       </div>

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { site } from "@/lib/site";
 
@@ -9,13 +9,7 @@ export default function StudioLayout({ children }: Readonly<{ children: React.Re
     <>
       <Header brand={site.name} home="/" links={links} action={["Get a quote", "/contact"]} />
       <main>{children}</main>
-      <footer>
-        <div className="wrap foot">
-          <span>&copy; {new Date().getFullYear()} {site.name}</span>
-          <nav aria-label="Footer">{links.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</nav>
-          <span><a href={`tel:${site.phoneLink}`}>{site.phone}</a> · <a href={`mailto:${site.email}`}>{site.email}</a></span>
-        </div>
-      </footer>
+      <Footer brand={site.name} links={links} note={<><a href={`tel:${site.phoneLink}`}>{site.phone}</a> · <a href={`mailto:${site.email}`}>{site.email}</a></>} />
     </>
   );
 }

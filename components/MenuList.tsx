@@ -12,24 +12,22 @@ export default function MenuList() {
     <>
       <div className="filters" role="group" aria-label="Menu categories">
         {[{ id: "all", name: "All" }, ...categories].map((c) => (
-          <button type="button" key={c.id} className={`btn${active === c.id ? "" : " ghost"}`} aria-pressed={active === c.id} onClick={() => setActive(c.id)}>{c.name}</button>
+          <button type="button" key={c.id} className={`btn${active === c.id ? "" : " outline"}`} aria-pressed={active === c.id} onClick={() => setActive(c.id)}>{c.name}</button>
         ))}
       </div>
-      <div className="grid">
-        {shown.map((c) => (
-          <div className="card media" key={c.id}>
-            <Art kind={c.art} />
-            <div>
-              <h2>{c.name}</h2>
-              <ul className="menu">
-                {c.items.map(([name, price, text]) => (
-                  <li key={name}><b><span>{name}</span><span>{price}</span></b><small>{text}</small></li>
-                ))}
-              </ul>
-            </div>
+      {shown.map((c) => (
+        <div className="course" key={c.id}>
+          <div className="panel"><Art kind={c.art} /></div>
+          <div>
+            <h2>{c.name}</h2>
+            <ul className="menu">
+              {c.items.map(([name, price, text]) => (
+                <li key={name}><b><span>{name}</span><span>{price}</span></b><small>{text}</small></li>
+              ))}
+            </ul>
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </>
   );
 }

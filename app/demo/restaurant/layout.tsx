@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { restaurant } from "@/lib/restaurant";
 
@@ -14,13 +15,7 @@ export default function DemoLayout({ children }: Readonly<{ children: React.Reac
       <p className="note">Demo website. This restaurant is made up. <Link href="/work">Back to our work</Link></p>
       <Header brand={restaurant.name} home={base} links={links} action={["Book a table", `${base}/reserve`]} />
       <main>{children}</main>
-      <footer>
-        <div className="wrap foot">
-          <span>&copy; {new Date().getFullYear()} {restaurant.name}</span>
-          <nav aria-label="Footer">{links.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</nav>
-          <span>{restaurant.street}, {restaurant.city}</span>
-        </div>
-      </footer>
+      <Footer brand={restaurant.name} links={links} note={`${restaurant.street}, ${restaurant.city}`} />
     </div>
   );
 }
