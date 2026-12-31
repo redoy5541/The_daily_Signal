@@ -48,21 +48,17 @@ export default function Home() {
       </header>
 
       <main>
-        <section className="hero">
+        <section className="mist">
           <div className="wrap split">
             <div>
-              <h1>Websites that make your business <em>stand out</em></h1>
+              <h1>Websites that make your business stand out</h1>
               <p className="lead">We design, build and look after websites that help customers find you and get in touch.</p>
               <div className="actions">
                 <a className="btn" href="#contact">Start your website</a>
                 <a className="btn ghost" href="#pricing">See pricing</a>
               </div>
             </div>
-            <figure className="stage">
-              <span className="tile t1">Mobile friendly</span>
-              <span className="tile t2">Booking forms</span>
-              <span className="tile t3">Menus and prices</span>
-              <span className="tile t4">Maps and hours</span>
+            <figure>
               <div className="window" aria-hidden="true">
                 <div className="bar"><i /><i /><i /></div>
                 <div className="mock"><strong>Cooked over fire, shared at the table</strong><span>Book a table</span></div>
@@ -76,7 +72,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="services" className="glow">
+        <section id="services">
           <div className="wrap">
             <h2>What we do</h2>
             <div className="grid">
@@ -128,7 +124,7 @@ export default function Home() {
         </section>
 
         <section id="faq">
-          <div className="wrap">
+          <div className="wrap faq">
             <h2>Common questions</h2>
             {questions.map(([q, a]) => (
               <details key={q}><summary>{q}</summary><p>{a}</p></details>
